@@ -13,8 +13,8 @@ function hideProfile(){
  $("gauge-container").replaceChildren();$("badge-container").replaceChildren();
  $("empty").hidden=false;
 }
-$("profile-handle").addEventListener("input",()=>{lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Enter a handle and analyze its public posts.";});
-$("profile-form").addEventListener("submit",event=>{event.preventDefault();analyzeProfile($("profile-handle").value);});
+$("profile-handle").addEventListener("input",()=>{stopAutoRefresh();lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Enter a handle and analyze its public posts.";});
+$("profile-form").addEventListener("submit",event=>{event.preventDefault();stopAutoRefresh();analyzeProfile($("profile-handle").value);});
 async function analyzeProfile(actor){
  const id=++lookup;hideProfile();$("profile-fetch").disabled=true;
  $("profile-status").textContent="Retrieving public posts from Bluesky…";
@@ -78,7 +78,7 @@ chrome.storage.local.get({[siteKey]:defaults},data=>showControls(data[siteKey]))
 
 $("proof-start").addEventListener("click",()=>{
  if(!account)return;
- observed=null;$("remember-account").disabled=true;proofEpoch++;challenge=MyVibeAccountProof.createChallenge(account.did);
+ stopAutoRefresh();observed=null;$("remember-account").disabled=true;proofEpoch++;challenge=MyVibeAccountProof.createChallenge(account.did);
  $("proof-token").value=challenge.token;$("proof-panel").hidden=false;
  $("proof-check").disabled=false;$("proof-status").textContent="Code expires in 15 minutes. Keep this dashboard open.";
 });
@@ -125,6 +125,7 @@ $("remember-account").addEventListener("click",()=>{
  });
 });
 $("forget-account").addEventListener("click",()=>{
+ stopAutoRefresh();
  lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Account cleared.";
  chrome.storage.local.remove(accountKey,()=>{
   if(chrome.runtime.lastError){$("remembered-account").textContent="Could not forget account.";return;}
@@ -142,6 +143,37 @@ $("refresh-remembered").addEventListener("click",()=>{
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=="local"||!changes[accountKey])return;
+ stopAutoRefresh();
  if(!changes[accountKey].newValue){lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Remembered account removed.";}
  showRemembered();
 });
+
+let autoTimer=null,autoEpoch=0;
+function stopAutoRefresh(){
+ autoEpoch++;
+ if(autoTimer!==null)clearInterval(autoTimer);
+ autoTimer=null;
+ $("auto-refresh").checked=false;
+ $("auto-refresh-status").textContent="";
+}
+async function autoTick(epoch){
+ if(epoch!==autoEpoch||document.hidden||$("profile-fetch").disabled||challenge)return;
+ chrome.storage.local.get({[accountKey]:null},async data=>{
+  if(epoch!==autoEpoch||document.hidden||$("profile-fetch").disabled||challenge)return;
+  if(!validRemembered(data[accountKey])){stopAutoRefresh();return;}
+  await analyzeProfile(data[accountKey].did);
+  if(epoch===autoEpoch)$("auto-refresh-status").textContent="Automatic refresh enabled while this dashboard is visible.";
+ });
+}
+if(new URLSearchParams(location.search).get("dashboard")==="1")$("auto-refresh-label").hidden=false;
+$("auto-refresh").addEventListener("change",()=>{
+ const enabled=$("auto-refresh").checked;
+ stopAutoRefresh();
+ if(!enabled)return;
+ $("auto-refresh").checked=true;
+ const epoch=autoEpoch;
+ autoTimer=setInterval(()=>autoTick(epoch),15*60*1000);
+ $("auto-refresh-status").textContent="Automatic refresh enabled while this dashboard is visible.";
+ autoTick(epoch);
+});
+window.addEventListener("pagehide",stopAutoRefresh);
