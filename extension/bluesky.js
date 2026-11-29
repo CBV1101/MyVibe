@@ -31,7 +31,7 @@
  async function fetchJson(url,fetcher){
   const controller=new AbortController(),id=setTimeout(()=>controller.abort(),10000);
   try{
-   const response=await fetcher(url,{method:"GET",signal:controller.signal,cache:"no-store",credentials:"omit"});
+   const response=await fetcher(url,{method:"GET",signal:controller.signal,cache:"no-store",credentials:"omit",redirect:"error"});
    if(!response.ok)throw new Error("Bluesky public API unavailable ("+response.status+")");
    const data=await response.json();
    if(!data||typeof data!=="object")throw new Error("Invalid Bluesky response");
@@ -39,12 +39,13 @@
   }finally{clearTimeout(id);}
  }
  async function fetchPublicPosts(handle,{fetcher=globalThis.fetch,pages=3}={}){
-  const clean=cleanHandle(handle),limit=Math.max(1,Math.min(5,Number.isInteger(pages)?pages:3));
+  const clean=isDid(handle)?handle:cleanHandle(handle),limit=Math.max(1,Math.min(5,Number.isInteger(pages)?pages:3));
   const profile=await fetchJson(API+"app.bsky.actor.getProfile?actor="+encodeURIComponent(clean),fetcher);
   if(!isDid(profile.did)||typeof profile.handle!=="string")throw new Error("Bluesky profile missing a valid DID");
   // Account identity is the stable DID, not the mutable handle. This is public lookup,
   // NOT authentication or proof the person importing controls this account.
   const did=profile.did;
+  if(isDid(handle)&&did!==handle)throw new Error("Account identity mismatch");
   const results=[],seen=new Set(),seenCursors=new Set();
   let cursor=null,requests=0,stopReason="page_limit",duplicates=0,excluded=0;
   for(let page=0;page<limit;page++){

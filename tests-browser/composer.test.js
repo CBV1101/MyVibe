@@ -334,3 +334,20 @@ test("verification markers do not change archive scores or counts",()=>{
  assert.deepEqual(archive.analyzeArchive([...posts,marker],tone,history),archive.analyzeArchive(posts,tone,history));
  assert.equal(archive.analyzeArchive([marker],tone,history).count,0);
 });
+
+test("remembered account refresh uses stable DID and rejects identity mismatch",async()=>{
+ const {fetchPublicPosts}=require("../extension/bluesky.js");
+ const did="did:plc:"+"a".repeat(24),other="did:plc:"+"b".repeat(24);
+ const calls=[];
+ const fetcher=async(url,options)=>{
+  calls.push({url,options});
+  return {ok:true,json:async()=>url.includes("getProfile")?{did,handle:"renamed.bsky.social"}:{feed:[]}};
+ };
+ const result=await fetchPublicPosts(did,{fetcher});
+ assert.equal(result.profile.did,did);
+ assert.equal(result.profile.handle,"renamed.bsky.social");
+ assert.equal(new URL(calls[0].url).searchParams.get("actor"),did);
+ assert.equal(calls[0].options.redirect,"error");
+ assert.equal(result.ownershipVerified,false);
+ await assert.rejects(()=>fetchPublicPosts(other,{fetcher}),/identity mismatch/);
+});
