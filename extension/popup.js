@@ -14,13 +14,14 @@ function hideProfile(){
  $("empty").hidden=false;
 }
 $("profile-handle").addEventListener("input",()=>{lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Enter a handle and analyze its public posts.";});
-$("profile-form").addEventListener("submit",async event=>{
- event.preventDefault();
+$("profile-form").addEventListener("submit",event=>{event.preventDefault();analyzeProfile($("profile-handle").value);});
+async function analyzeProfile(actor){
  const id=++lookup;hideProfile();$("profile-fetch").disabled=true;
  $("profile-status").textContent="Retrieving public posts from Bluesky…";
  try{
-  const result=await MyVibeBluesky.fetchPublicPosts($("profile-handle").value);
+  const result=await MyVibeBluesky.fetchPublicPosts(actor);
   if(id!==lookup)return;
+  $("profile-handle").value=result.profile.handle;
   const report=MyVibeArchive.analyzeArchive(result.posts,MyVibeTone,MyVibeHistory);
   if(MyVibeBluesky.isDid(result.profile.did)){account=result.profile;$("proof-start").disabled=false;}
  if(!report.count)throw new Error("No usable public posts found.");
@@ -36,7 +37,7 @@ $("profile-form").addEventListener("submit",async event=>{
   $("empty").hidden=true;
  }catch(error){if(id===lookup)$("profile-status").textContent=error.message||"Lookup failed.";}
  finally{if(id===lookup)$("profile-fetch").disabled=false;}
-});
+}
 document.getElementById("getting-started").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("welcome.html")}));
 document.getElementById("data-controls").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("data.html")}));
 document.getElementById("ai-settings").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("ai-settings.html")}));
@@ -87,11 +88,11 @@ $("proof-cancel").addEventListener("click",()=>{
 });
 $("proof-check").addEventListener("click",async()=>{
  if(!account||!challenge)return;
- const epoch=++proofEpoch,c=challenge,handle=account.handle;
+ const epoch=++proofEpoch,c=challenge;
  $("proof-check").disabled=true;
  try{
   if(Date.now()>=c.expiresAt)throw new Error("Code expired. Generate a new one.");
-  const feed=await MyVibeBluesky.fetchPublicPosts(handle);
+  const feed=await MyVibeBluesky.fetchPublicPosts(c.did);
   if(epoch!==proofEpoch)return;
   const proof=feed.profile.did===c.did&&MyVibeAccountProof.checkChallenge(c,feed.posts);
   if(!proof)throw new Error("Matching post not found or code expired. Check again or generate a new code.");
@@ -107,10 +108,12 @@ if(new URLSearchParams(location.search).get("dashboard")==="1"){
  document.body.style.width="min(100%, 560px)";document.body.style.margin="24px auto";
 }
 
+function validRemembered(a){return !!a&&MyVibeBluesky.isDid(a.did)&&typeof a.handle==="string"&&a.kind==="local_control_observation"&&a.publicEligible===false;}
 function showRemembered(){
  chrome.storage.local.get({[accountKey]:null},data=>{
   const a=data[accountKey];
-  $("remembered-account").textContent=a&&MyVibeBluesky.isDid(a.did)&&typeof a.handle==="string"?"Remembered: @"+a.handle+" · historical local observation, not an authenticated account.":"No account remembered.";
+  $("refresh-remembered").disabled=!validRemembered(a);
+  $("remembered-account").textContent=validRemembered(a)?"Remembered: @"+a.handle+" · historical local observation, not an authenticated account.":"No account remembered.";
  });
 }
 $("remember-account").addEventListener("click",()=>{
@@ -122,10 +125,23 @@ $("remember-account").addEventListener("click",()=>{
  });
 });
 $("forget-account").addEventListener("click",()=>{
- resetProof();
+ lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Account cleared.";
  chrome.storage.local.remove(accountKey,()=>{
   if(chrome.runtime.lastError){$("remembered-account").textContent="Could not forget account.";return;}
   showRemembered();
  });
 });
 showRemembered();
+
+$("refresh-remembered").addEventListener("click",()=>{
+ const epoch=lookup;
+ chrome.storage.local.get({[accountKey]:null},data=>{
+  if(epoch!==lookup||!validRemembered(data[accountKey]))return;
+  analyzeProfile(data[accountKey].did);
+ });
+});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=="local"||!changes[accountKey])return;
+ if(!changes[accountKey].newValue){lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Remembered account removed.";}
+ showRemembered();
+});
