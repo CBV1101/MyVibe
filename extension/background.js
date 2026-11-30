@@ -11,6 +11,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   reply({error:"Unsupported source"});return false;
  }
  chrome.storage.local.get({aiEnabled:false,aiToken:"",myvibeCoachSettings:{enabled:true,disabledSites:[]}},async ({aiEnabled,aiToken,myvibeCoachSettings})=>{
+  if(chrome.runtime.lastError){reply({error:"Could not read privacy settings"});return;}
   const site=url.match(/^https:\/\/([^/]+)\//)[1].replace(/^www\./,"").replace(/^twitter\.com$/,"x.com");
   if(!aiEnabled||!aiToken||myvibeCoachSettings?.enabled===false||myvibeCoachSettings?.disabledSites?.includes?.(site)){
    reply({error:"AI is disabled for this site or in extension settings"});return;
@@ -23,14 +24,14 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   let revoked=false;
   const onSettingsChanged=(changes,area)=>{
    if(area!=="local")return;
-   if(changes.aiEnabled?.newValue===false||changes.aiToken?.newValue!==undefined&&changes.aiToken.newValue!==aiToken||changes.myvibeCoachSettings){
+   if((changes.aiEnabled&&changes.aiEnabled.newValue!==true)||(changes.aiToken&&changes.aiToken.newValue!==aiToken)||changes.myvibeCoachSettings){
     revoked=true;controller.abort();
    }
   };
   chrome.storage.onChanged.addListener(onSettingsChanged);
   try{
    const response=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+aiToken},
-     body:JSON.stringify({text,context}),signal:controller.signal});
+     body:JSON.stringify({text,context}),signal:controller.signal,redirect:"error",credentials:"omit",cache:"no-store"});
    if(!response.ok)throw new Error("Local companion: "+response.status);
    const raw=await response.text();
    if(raw.length>16000)throw new Error("AI response too large");
