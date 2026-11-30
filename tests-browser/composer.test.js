@@ -379,6 +379,10 @@ test("dashboard trends require opt-in and remembered DID, and clear on withdrawa
  await page.locator("#track-trends").check();
  await page.locator("#refresh-remembered").click();
  await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
+ assert.equal(await page.locator("#trend-chart svg circle").count(),1);
+ const points=await page.evaluate(()=>{const at=Date.now(),model="heuristic-v0.5";return MyVibeTrendChart.points([{at,score:100,count:1,model},{at:at-86400000,score:0,count:1,model}]);});
+ assert.deepEqual(points,[{x:32,y:112},{x:328,y:12}]);
  await page.locator("#track-trends").uncheck();
+ assert.equal(await page.locator("#trend-chart svg").count(),0);
  assert.equal(await page.locator("#trend-list li").count(),0);
 });
