@@ -188,6 +188,7 @@ window.addEventListener("pagehide",stopAutoRefresh);
 let trendRows=[],trendDid=null,trendEpoch=0;
 function renderTrends(){
  const summary=MyVibeSnapshots.summarize(trendRows);
+ $("trend-chart").replaceChildren(...(trendRows.length?[MyVibeTrendChart.render(trendRows)]:[]));
  $("trend-summary").textContent=summary.count+" daily snapshots"+(summary.delta===null?"":" · change "+(summary.delta>0?"+":"")+summary.delta+" points");
  $("trend-list").replaceChildren(...trendRows.map(s=>{
   const li=document.createElement("li");li.textContent=new Date(s.at).toISOString().slice(0,10)+" · "+s.score.toFixed(1)+" / 100 · "+s.count+" posts";return li;
