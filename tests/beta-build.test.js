@@ -19,6 +19,8 @@ test("standalone beta builds with local resources and no AI network permissions"
  }
  for(const name of ["background.js","ai-settings.html","ai-settings.js"])assert.equal(fs.existsSync(path.join(out,name)),false);
  for(const name of ["popup.js","data.js","content.js"])assert.doesNotMatch(read(name),/127\.0\.0\.1|chrome\.runtime\.sendMessage|ai-settings\.html/);
+ assert.doesNotMatch(read("welcome.html"),/Add to my vibe history|Analyze with AI|current page session/);
+ assert.match(read("welcome.html"),/limited sample of published posts/);
  assert.match(read("popup.html"),/id="ai-settings" hidden/);
  assert.match(read("content.js"),/data-options hidden/);
  assert.match(read("data.html"),/section hidden[^>]*><h2>Connect Bluesky/);
