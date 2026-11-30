@@ -10,6 +10,18 @@
   return [...clean,next].sort((a,b)=>a.at-b.at).slice(-MAX);
  }
  function summarize(history){const rows=(Array.isArray(history)?history:[]).filter(valid).sort((a,b)=>a.at-b.at);return {count:rows.length,delta:rows.length>1?Number((rows.at(-1).score-rows[0].score).toFixed(1)):null};}
- root.MyVibeSnapshots={append,summarize,valid};
+ function retained(history,now=Date.now()){
+  const days=new Map();
+  for(const s of (Array.isArray(history)?history:[]).filter(valid).sort((a,b)=>a.at-b.at)){
+   if(s.at>now||s.at<now-90*DAY)continue;
+   days.set(Math.floor(s.at/DAY),{at:s.at,score:s.score,count:s.count,model:s.model});
+  }
+  return [...days.values()].slice(-MAX);
+ }
+ function readAccount(value,did,now=Date.now()){
+  if(!value||value.version!==1||value.did!==did||value.consent!==true)return null;
+  return {version:1,did,consent:true,rows:retained(value.rows,now)};
+ }
+ root.MyVibeSnapshots={append,summarize,valid,retained,readAccount};
  if(typeof module!=="undefined"&&module.exports)module.exports=root.MyVibeSnapshots;
 })(typeof globalThis!=="undefined"?globalThis:this);

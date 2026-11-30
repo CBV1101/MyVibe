@@ -386,3 +386,13 @@ test("dashboard trends require opt-in and remembered DID, and clear on withdrawa
  assert.equal(await page.locator("#trend-chart svg").count(),0);
  assert.equal(await page.locator("#trend-list li").count(),0);
 });
+
+test("persisted trend history rejects wrong accounts and absent consent and prunes on read",()=>{
+ const {readAccount,append}=require("../extension/snapshots.js");
+ const now=Date.parse("2026-11-30T12:00:00Z"),did="did:plc:"+"a".repeat(24);
+ const rows=append([],{score:50,count:2},now);
+ const value={version:1,did,consent:true,rows:[{...rows[0],at:now-91*86400000}, {...rows[0],text:"discard"}, {...rows[0],at:now+1}]};
+ assert.deepEqual(readAccount(value,did,now).rows,rows);
+ assert.equal(readAccount(value,"other",now),null);
+ assert.equal(readAccount({...value,consent:false},did,now),null);
+});
