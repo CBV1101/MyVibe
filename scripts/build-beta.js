@@ -31,7 +31,7 @@ for(const entry of fs.readdirSync(out,{withFileTypes:true})){
  assert.ok(entry.isFile(),"Unexpected directory in beta package");
  if(entry.name.endsWith(".js")||entry.name.endsWith(".html")){
   const code=fs.readFileSync(path.join(out,entry.name),"utf8");
-  assert.doesNotMatch(code,/https?:\\/\\/(?:localhost|127\\.0\\.0\\.1)(?=[:/])/i,"Local development endpoint in "+entry.name);
+  assert.doesNotMatch(code,/https?:[/][/](?:localhost|127[.]0[.]0[.]1)(?=[:/])/i,"Local development endpoint in "+entry.name);
  }
 }
 console.log("Standalone beta staged at "+out);
