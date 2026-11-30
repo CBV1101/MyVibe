@@ -410,12 +410,15 @@ test("saved score history restores after session clear and is deleted on explici
  await page.locator("#refresh-remembered").click();
  await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
  await page.locator("#save-trends").click();
+ await page.waitForFunction(()=>!!window.__myvibeData.myvibeSavedTrends);
  const saved=await page.evaluate(()=>window.__myvibeData.myvibeSavedTrends);
  assert.equal(saved.did,did);assert.equal(saved.rows.length,1);assert.equal("text" in saved.rows[0],false);
  await page.locator("#clear-trends").click();
  await page.locator("#restore-trends").click();
+ await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
  assert.equal(await page.locator("#trend-list li").count(),1);
  await page.locator("#forget-account").click();
+ await page.waitForFunction(()=>!window.__myvibeData.myvibeSavedTrends&&!window.__myvibeData.myvibeRememberedAccount);
  assert.equal(await page.evaluate(()=>window.__myvibeData.myvibeSavedTrends),undefined);
  assert.equal(await page.locator("#trend-list li").count(),0);
 });

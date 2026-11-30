@@ -49,9 +49,10 @@
  });
  $("delete").addEventListener("click",()=>{
   if(!confirm("Delete all locally saved MyVibes history, remembered account and AI settings from this browser?"))return;
-  chrome.storage.local.remove(["myvibeHistory","aiEnabled","aiToken","sharingPreference","myvibeCoachSettings","myvibeRememberedAccount","myvibeSavedTrends"],()=>{
-   $("delete-status").textContent=chrome.runtime.lastError?"Could not delete local data. Please retry.":"Local samples, AI settings, coach preferences, remembered account, saved score history and sharing preference deleted.";refresh();
-  });
+  if(!navigator.locks){$("delete-status").textContent="Close other MyVibe pages and use a supported browser to delete data.";return;}
+  navigator.locks.request("myvibe-checkpoints",()=>new Promise(resolve=>chrome.storage.local.remove(["myvibeHistory","aiEnabled","aiToken","sharingPreference","myvibeCoachSettings","myvibeRememberedAccount","myvibeSavedTrends"],()=>{
+   $("delete-status").textContent=chrome.runtime.lastError?"Could not delete local data. Please retry.":"Local samples, AI settings, coach preferences, remembered account, saved score history and sharing preference deleted.";refresh();resolve();
+  }))).catch(()=>{$("delete-status").textContent="Could not delete local data. Please retry.";});
  });
  refresh();
 })();

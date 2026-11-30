@@ -129,10 +129,7 @@ $("remember-account").addEventListener("click",()=>{
 $("forget-account").addEventListener("click",()=>{
  stopAutoRefresh();clearTrends();
  lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Account cleared.";
- chrome.storage.local.remove([accountKey,"myvibeSavedTrends"],()=>{
-  if(chrome.runtime.lastError){$("remembered-account").textContent="Could not forget account.";return;}
-  showRemembered();
- });
+ checkpointLock(async()=>{await storageRemove([accountKey,"myvibeSavedTrends"]);showRemembered();});
 });
 showRemembered();
 
@@ -211,30 +208,44 @@ window.addEventListener("pagehide",clearTrends);
 renderTrends();
 
 const savedTrendKey="myvibeSavedTrends";
+// Serialize checkpoint operations across extension dashboards. Fail closed if unavailable.
+function checkpointLock(fn){if(!navigator.locks){trendStatus("Private history storage is unavailable in this browser.");return;}navigator.locks.request("myvibe-checkpoints",fn).catch(()=>trendStatus("Private history operation failed."));}
+function storageRead(defaults){return new Promise((resolve,reject)=>chrome.storage.local.get(defaults,d=>chrome.runtime.lastError?reject(new Error("Storage read failed")):resolve(d)));}
+function storageRemove(keys){return new Promise((resolve,reject)=>chrome.storage.local.remove(keys,()=>chrome.runtime.lastError?reject(new Error("Storage removal failed")):resolve()));}
+function storageWrite(values){return new Promise((resolve,reject)=>chrome.storage.local.set(values,()=>chrome.runtime.lastError?reject(new Error("Storage write failed")):resolve()));}
 function trendStatus(message){$("saved-trends-status").textContent=message;}
 $("save-trends").addEventListener("click",()=>{
  if(!trendDid||!trendRows.length||!$("track-trends").checked){trendStatus("Track a remembered account first.");return;}
  const epoch=trendEpoch,did=trendDid,rows=MyVibeSnapshots.retained(trendRows);
- chrome.storage.local.get({[accountKey]:null},data=>{
-  if(chrome.runtime.lastError||epoch!==trendEpoch||!validRemembered(data[accountKey])||data[accountKey].did!==did)return;
-  chrome.storage.local.set({[savedTrendKey]:{version:1,did,consent:true,rows}},()=>trendStatus(chrome.runtime.lastError?"Could not save history.":"Private history saved on this device."));
+ checkpointLock(async()=>{
+  const data=await storageRead({[accountKey]:null});
+  if(epoch!==trendEpoch||!validRemembered(data[accountKey])||data[accountKey].did!==did)return;
+  await storageWrite({[savedTrendKey]:{version:1,did,consent:true,rows}});
+  trendStatus("Private history saved on this device.");
  });
 });
 $("restore-trends").addEventListener("click",()=>{
  const epoch=trendEpoch;
- chrome.storage.local.get({[accountKey]:null,[savedTrendKey]:null},data=>{
+ checkpointLock(async()=>{
+  const data=await storageRead({[accountKey]:null,[savedTrendKey]:null});
   if(epoch!==trendEpoch)return;
   const a=data[accountKey],saved=validRemembered(a)&&MyVibeSnapshots.readAccount(data[savedTrendKey],a.did);
-  if(chrome.runtime.lastError||!saved){trendStatus("No matching saved history.");return;}
-  trendRows=saved.rows;trendDid=a.did;renderTrends();trendStatus(saved.rows.length?"Loaded private history. Enable tracking to collect new snapshots.":"No comparable saved scores remain. Older scoring versions and expired snapshots are excluded. Enable tracking to start a new series.");
+  if(!saved){trendStatus("No matching saved history.");return;}
+  if(saved.rows.length)await storageWrite({[savedTrendKey]:saved});
+  else await storageRemove(savedTrendKey);
+  if(epoch!==trendEpoch)return;
+  trendRows=saved.rows;trendDid=a.did;renderTrends();trendStatus(saved.rows.length?"Loaded private history. Enable tracking to collect new snapshots.":"No comparable saved scores remain.");
  });
 });
 $("delete-trends").addEventListener("click",()=>{
  clearTrends();
- chrome.storage.local.remove(savedTrendKey,()=>trendStatus(chrome.runtime.lastError?"Could not delete saved history.":"Saved history deleted."));
+ checkpointLock(async()=>{await storageRemove(savedTrendKey);trendStatus("Saved history deleted.");});
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=="local")return;
- if(changes[accountKey]&&changes[accountKey].oldValue?.did!==changes[accountKey].newValue?.did)chrome.storage.local.remove(savedTrendKey);
+ if(changes[accountKey]&&changes[accountKey].oldValue?.did!==changes[accountKey].newValue?.did)checkpointLock(async()=>{
+  const d=await storageRead({[accountKey]:null,[savedTrendKey]:null});
+  if(d[savedTrendKey]&&(!validRemembered(d[accountKey])||d[savedTrendKey].did!==d[accountKey].did))await storageRemove(savedTrendKey);
+ });
  if(changes[savedTrendKey]&&!changes[savedTrendKey].newValue){clearTrends();trendStatus("Saved history removed.");}
 });
