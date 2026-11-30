@@ -7,7 +7,7 @@
   {id:"personal-insult",kind:"respect",weight:42,label:"Personal insult",confidence:"high",regex:/\b(?:you(?:'re| are)\s+(?:an?\s+)?(?:idiot|moron|loser|dumbass|imbecile|stupid)|(?:you|he|she|they)\s+(?:are|is)\s+(?:an?\s+)?(?:idiot|moron|dumbass|imbecile))\b/i,interpretation:"This may be read as attacking the person rather than their argument.",tip:"Critique the reasoning, claim, or action, not the person."},
   {id:"direct-hostility",kind:"respect",weight:35,label:"Personal hostility",confidence:"high",regex:/\b(?:shut up|nobody cares about you|you are worthless|you're worthless|i hate you)\b/i,interpretation:"This may feel hostile or silencing.",tip:"Explain your disagreement without dismissing the person."},
   {id:"dismissive-argument",kind:"constructiveness",weight:0,label:"Dismissive phrasing",confidence:"medium",regex:/\b(?:that|your|this)\s+(?:argument|point|opinion|take)\s+(?:is|was|sounds)\s+(?:just\s+)?(?:ridiculous|laughable|absurd)\b/i,interpretation:"Others might interpret this as dismissing the discussion rather than engaging with the argument.",tip:"Consider explaining which part you disagree with and why."},
-  {id:"passive-obviously",kind:"constructiveness",weight:16,label:"Possible condescension",confidence:"low",regex:/\b(?:well,?\s+)?(?:obviously|clearly)\s+(?:you|someone|people)\s+(?:don't|do not|can't|cannot|didn't|did not)\s+(?:understand|know|get)\b/i,interpretation:"Some readers may hear this as questioning their intelligence, even if that wasn't intended.",tip:"Try describing the information or reasoning you think is missing."},
+  {id:"passive-obviously",kind:"constructiveness",weight:0,label:"Possible condescension",confidence:"low",regex:/\b(?:well,?\s+)?(?:obviously|clearly)\s+(?:you|someone|people)\s+(?:don't|do not|can't|cannot|didn't|did not)\s+(?:understand|know|get)\b/i,interpretation:"Some readers may hear this as questioning their intelligence, even if that wasn't intended.",tip:"Try describing the information or reasoning you think is missing."},
   {id:"passive-good-for-you",kind:"constructiveness",weight:0,label:"Possibly sarcastic praise",confidence:"low",regex:/\b(?:well,?\s+)?good for you[.!]?\s*$/i,interpretation:"Depending on context, 'good for you' can sound sarcastic rather than supportive.",tip:"If you mean encouragement, be specific about what you're celebrating."},
   {id:"passive-must-be-nice",kind:"constructiveness",weight:0,label:"Possible resentment or sarcasm",confidence:"low",regex:/\bmust be nice(?:\s+to\s+\w+)?[.!]?\s*$/i,interpretation:"This could be read as resentment or a veiled criticism.",tip:"Consider saying directly what concerns you or what you're hoping for."},
   {id:"passive-no-offense",kind:"constructiveness",weight:0,label:"Potentially defensive framing",confidence:"low",regex:/\bno offense,?\s+but\b/i,interpretation:"Readers may expect an insult after 'no offense, but'.",tip:"State your concern directly and respectfully."},
@@ -60,9 +60,12 @@
   const positiveStrength=positives.reduce((sum,p)=>sum+p.weight,0);
   // Emojis do not earn positive points. They can trigger context-only interpretation notes.
   const positiveBonus=Math.min(40,positiveStrength);
+  // Ambiguous sarcasm must not earn positive points merely from a praise phrase.
+  const ambiguousPraise=flags.some(f=>f.id==="passive-good-for-you"||f.id==="passive-must-be-nice");
   let score=Math.round(Math.max(0,Math.min(100,50+positiveBonus-respectPenalty-constructPenalty)));
   // A message containing an explicit personal attack cannot gain a positive rating through flattery.
   if(respectPenalty>0)score=Math.min(score,49);
+  else if(ambiguousPraise)score=Math.min(score,50);
   const respectfulness=Math.round(Math.max(0,Math.min(100,50-respectPenalty)));
   const constructiveness=Math.round(Math.max(0,Math.min(100,50+positiveBonus-constructPenalty)));
   let suggestion=text;
