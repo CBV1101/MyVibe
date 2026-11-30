@@ -81,6 +81,25 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   await page.evaluate(()=>window.releaseTestLock());
   await page.waitForFunction(async()=> !(await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends);
   await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===0);
+  // Switch accounts through the actual proof UI using a synthetic public API.
+  const nextDid="did:plc:"+"b".repeat(24);
+  let token="";
+  await other.route("https://public.api.bsky.app/**",async route=>{
+   const url=new URL(route.request().url());
+   const body=url.pathname.endsWith("getProfile")?{did:nextDid,handle:"second.bsky.social"}:{feed:[{post:{author:{did:nextDid},uri:"at://"+nextDid+"/app.bsky.feed.post/test1",record:{$type:"app.bsky.feed.post",text:token||"Thanks for sharing.",createdAt:new Date().toISOString()}}}]};
+   await route.fulfill({json:body});
+  });
+  await other.locator("#profile-form input").first().fill("second.bsky.social");
+  await other.locator("#profile-fetch").click();
+  await other.locator("#proof-start").click();
+  token=await other.locator("#proof-token").inputValue();
+  await other.locator("#proof-check").click();
+  await other.locator("#remember-account").waitFor({state:"visible"});
+  await other.waitForFunction(()=>!document.querySelector("#remember-account").disabled);
+  await page.evaluate(did=>chrome.storage.local.set({myvibeSavedTrends:{version:1,did,consent:true,rows:[{at:Date.now(),score:60,count:5,model:MyVibeSnapshots.MODEL}]}}),did);
+  await other.locator("#remember-account").click();
+  await page.waitForFunction(async did=>(await chrome.storage.local.get("myvibeRememberedAccount")).myvibeRememberedAccount?.did===did,nextDid);
+  assert.equal(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends),undefined);
   // Two real extension data pages must serialize backup imports.
   const dataA=await context.newPage(),dataB=await context.newPage();
   for(const tab of [dataA,dataB]){
