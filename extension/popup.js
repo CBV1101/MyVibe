@@ -209,3 +209,32 @@ $("track-trends").addEventListener("change",()=>{if(!$("track-trends").checked)c
 $("clear-trends").addEventListener("click",clearTrends);
 window.addEventListener("pagehide",clearTrends);
 renderTrends();
+
+const savedTrendKey="myvibeSavedTrends";
+function trendStatus(message){$("saved-trends-status").textContent=message;}
+$("save-trends").addEventListener("click",()=>{
+ if(!trendDid||!trendRows.length||!$("track-trends").checked){trendStatus("Track a remembered account first.");return;}
+ const epoch=trendEpoch,did=trendDid,rows=MyVibeSnapshots.retained(trendRows);
+ chrome.storage.local.get({[accountKey]:null},data=>{
+  if(chrome.runtime.lastError||epoch!==trendEpoch||!validRemembered(data[accountKey])||data[accountKey].did!==did)return;
+  chrome.storage.local.set({[savedTrendKey]:{version:1,did,consent:true,rows}},()=>trendStatus(chrome.runtime.lastError?"Could not save history.":"Private history saved on this device."));
+ });
+});
+$("restore-trends").addEventListener("click",()=>{
+ const epoch=trendEpoch;
+ chrome.storage.local.get({[accountKey]:null,[savedTrendKey]:null},data=>{
+  if(epoch!==trendEpoch)return;
+  const a=data[accountKey],saved=validRemembered(a)&&MyVibeSnapshots.readAccount(data[savedTrendKey],a.did);
+  if(chrome.runtime.lastError||!saved){trendStatus("No matching saved history.");return;}
+  trendRows=saved.rows;trendDid=a.did;renderTrends();trendStatus("Loaded private history. Enable tracking to collect new snapshots.");
+ });
+});
+$("delete-trends").addEventListener("click",()=>{
+ clearTrends();
+ chrome.storage.local.remove(savedTrendKey,()=>trendStatus(chrome.runtime.lastError?"Could not delete saved history.":"Saved history deleted."));
+});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=="local")return;
+ if(changes[accountKey])chrome.storage.local.remove(savedTrendKey);
+ if(changes[savedTrendKey]&&!changes[savedTrendKey].newValue)clearTrends();
+});

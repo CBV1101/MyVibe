@@ -49,8 +49,8 @@
  });
  $("delete").addEventListener("click",()=>{
   if(!confirm("Delete all locally saved MyVibes history, remembered account and AI settings from this browser?"))return;
-  chrome.storage.local.remove(["myvibeHistory","aiEnabled","aiToken","sharingPreference","myvibeCoachSettings","myvibeRememberedAccount"],()=>{
-   $("delete-status").textContent=chrome.runtime.lastError?"Could not delete local data. Please retry.":"Local samples, AI settings, coach preferences, remembered account and sharing preference deleted.";refresh();
+  chrome.storage.local.remove(["myvibeHistory","aiEnabled","aiToken","sharingPreference","myvibeCoachSettings","myvibeRememberedAccount","myvibeSavedTrends"],()=>{
+   $("delete-status").textContent=chrome.runtime.lastError?"Could not delete local data. Please retry.":"Local samples, AI settings, coach preferences, remembered account, saved score history and sharing preference deleted.";refresh();
   });
  });
  refresh();
