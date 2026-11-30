@@ -2,8 +2,13 @@
 const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,".."),src=path.join(root,"extension"),out=path.join(root,"dist","beta");
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
-for(const entry of fs.readdirSync(src,{withFileTypes:true})){
- if(entry.isFile()&&/\.(js|html|css|json|png|svg|ico)$/.test(entry.name))fs.copyFileSync(path.join(src,entry.name),path.join(out,entry.name));
+// Explicit distribution inventory: new development files are never shipped by default.
+const files=["manifest.json","popup.html","popup.css","popup.js","insights.html","insights.css","insights.js","data.html","data.css","data.js","welcome.html","tone.js","review.js","evidence.js","history.js","gauge.js","sharing.js","archive.js","bluesky.js","account-proof.js","snapshots.js","trend-chart.js","trace.js","trends.js","backup.js","icon.png"];
+for(const name of files){
+ const source=path.join(src,name);
+ if(name==="icon.png"&&!fs.existsSync(source))continue;
+ if(!fs.statSync(source).isFile())throw new Error("Invalid distribution file: "+name);
+ fs.copyFileSync(source,path.join(out,name));
 }
 function edit(name,fn){const file=path.join(out,name);fs.writeFileSync(file,fn(fs.readFileSync(file,"utf8")));}
 edit("manifest.json",raw=>{const m=JSON.parse(raw);m.host_permissions=m.host_permissions.filter(x=>!x.includes("127.0.0.1"));delete m.background;m.description="Private writing tone coach and sampled Bluesky score beta";return JSON.stringify(m,null,2)+"\n";});
