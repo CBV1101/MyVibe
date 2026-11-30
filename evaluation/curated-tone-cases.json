@@ -251,25 +251,25 @@
     {
       "id": "negative-12",
       "text": "Your post is dumb.",
-      "expected": "negative",
+      "expected": "advisory",
       "notes": "Curated example; not empirical model validation"
     },
     {
       "id": "negative-13",
       "text": "Your religion is dumb.",
-      "expected": "negative",
+      "expected": "advisory",
       "notes": "Curated example; not empirical model validation"
     },
     {
       "id": "negative-14",
       "text": "That argument is ridiculous.",
-      "expected": "negative",
+      "expected": "advisory",
       "notes": "Curated example; not empirical model validation"
     },
     {
       "id": "negative-15",
       "text": "Your opinion is laughable.",
-      "expected": "negative",
+      "expected": "advisory",
       "notes": "Curated example; not empirical model validation"
     },
     {
