@@ -1,0 +1,26 @@
+name: Beta package
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run package:beta
+      - run: cp dist/*.zip.sha256 /tmp/beta-checksum && npm run package:beta && diff /tmp/beta-checksum dist/*.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myvibe-beta-candidate
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
