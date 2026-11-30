@@ -351,3 +351,15 @@ test("remembered account refresh uses stable DID and rejects identity mismatch",
  assert.equal(result.ownershipVerified,false);
  await assert.rejects(()=>fetchPublicPosts(other,{fetcher}),/identity mismatch/);
 });
+
+test("aggregate snapshots are bounded, daily, and strip raw content",()=>{
+ const {append,summarize}=require("../extension/snapshots.js");
+ const at=Date.parse("2026-11-30T12:00:00Z"),day=86400000;
+ const first=append([],{score:50,count:2,text:"private"},at-day);
+ const next=append(first,{score:60,count:3},at);
+ assert.equal(summarize(next).delta,10);
+ assert.equal(append(next,{score:65,count:4},at+1000).length,2);
+ assert.equal(append(next,{score:65,count:4},at+91*day).length,1);
+ assert.equal("text" in first[0],false);
+ assert.throws(()=>append([],{score:101,count:1},at));
+});
