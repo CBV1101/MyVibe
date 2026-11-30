@@ -5,9 +5,9 @@ const {evaluate,formatReport}=require("../scripts/evaluate-tone.js");
 const {analyze,stripReportedQuotes}=require("../extension/tone.js");
 test("calibration corpus is labeled, distinct and broad",()=>{
  const result=evaluate(fixtures.cases);
- assert.equal(result.total,70);
+ assert.equal(result.total,90);
  for(const label of ["neutral","negative","positive","advisory"])assert.ok(result.categories[label]>=5);
- assert.equal(new Set(fixtures.cases.map(x=>x.id)).size,70);
+ assert.equal(new Set(fixtures.cases.map(x=>x.id)).size,90);
 });
 test("attributed abusive quotes are not classified as the author's abuse",()=>{
  for(const message of [
