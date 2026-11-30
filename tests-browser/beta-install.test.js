@@ -99,6 +99,7 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   await page.evaluate(did=>chrome.storage.local.set({myvibeSavedTrends:{version:1,did,consent:true,rows:[{at:Date.now(),score:60,count:5,model:MyVibeSnapshots.MODEL}]}}),did);
   await other.locator("#remember-account").click();
   await page.waitForFunction(async did=>(await chrome.storage.local.get("myvibeRememberedAccount")).myvibeRememberedAccount?.did===did,nextDid);
+  await other.evaluate(()=>navigator.locks.request("myvibe-checkpoints",()=>{}));
   await page.waitForFunction(async()=> !(await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends,null,{timeout:5000});
   assert.equal(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends),undefined);
   // Two real extension data pages must serialize backup imports.
