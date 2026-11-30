@@ -47,6 +47,29 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   }
   const stored=await page.evaluate(()=>chrome.storage.local.get(null));
   assert.equal((stored.myvibeHistory||[]).length,0);
+  const other=await context.newPage();
+  other.on("pageerror",error=>errors.push(error.message));
+  await other.goto("chrome-extension://"+id+"/popup.html?dashboard=1");
+  const did="did:plc:"+"a".repeat(24);
+  await page.evaluate(async did=>{
+   const now=Date.now();
+   await chrome.storage.local.set({myvibeRememberedAccount:{did,handle:"example.bsky.social",kind:"local_control_observation",publicEligible:false},myvibeSavedTrends:{version:1,did,consent:true,rows:[{at:now,score:60,count:5,model:MyVibeSnapshots.MODEL},{at:now-91*86400000,score:10,count:5,model:MyVibeSnapshots.MODEL}]}});
+  },did);
+  await other.locator("#restore-trends").click();
+  await other.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
+  assert.equal(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends.rows.length),1);
+  await page.locator("#restore-trends").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
+  // Hold the real origin-scoped lock to prove deletion cannot bypass it.
+  await page.evaluate(()=>{window.lockEntered=false;navigator.locks.request("myvibe-checkpoints",()=>new Promise(resolve=>{window.releaseTestLock=resolve;window.lockEntered=true;}));});
+  await page.waitForFunction(()=>window.lockEntered);
+  await other.locator("#delete-trends").click();
+  await other.waitForFunction(async()=> (await navigator.locks.query()).pending.some(x=>x.name==="myvibe-checkpoints"));
+  assert.ok(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends));
+  await page.evaluate(()=>window.releaseTestLock());
+  await page.waitForFunction(async()=> !(await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends);
+  await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===0);
+  await other.close();
   assert.deepEqual(errors,[]);
  }finally{if(context)await context.close();fs.rmSync(profile,{recursive:true,force:true});}
 });
