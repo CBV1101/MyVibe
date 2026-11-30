@@ -135,6 +135,7 @@ $("forget-account").addEventListener("click",()=>{
 showRemembered();
 
 $("refresh-remembered").addEventListener("click",()=>{
+ stopAutoRefresh();
  const epoch=lookup;
  chrome.storage.local.get({[accountKey]:null},data=>{
   if(epoch!==lookup||!validRemembered(data[accountKey]))return;
@@ -148,7 +149,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
  showRemembered();
 });
 
-let autoTimer=null,autoEpoch=0;
+let autoTimer=null,autoEpoch=0,autoBusy=false;
 function stopAutoRefresh(){
  autoEpoch++;
  if(autoTimer!==null)clearInterval(autoTimer);
@@ -157,12 +158,16 @@ function stopAutoRefresh(){
  $("auto-refresh-status").textContent="";
 }
 async function autoTick(epoch){
- if(epoch!==autoEpoch||document.hidden||$("profile-fetch").disabled||challenge)return;
+ if(epoch!==autoEpoch||document.hidden||$("profile-fetch").disabled||challenge||autoBusy)return;
+ autoBusy=true;
  chrome.storage.local.get({[accountKey]:null},async data=>{
+  try{
   if(epoch!==autoEpoch||document.hidden||$("profile-fetch").disabled||challenge)return;
+  if(chrome.runtime.lastError){stopAutoRefresh();return;}
   if(!validRemembered(data[accountKey])){stopAutoRefresh();return;}
   await analyzeProfile(data[accountKey].did);
   if(epoch===autoEpoch)$("auto-refresh-status").textContent="Automatic refresh enabled while this dashboard is visible.";
+  }finally{autoBusy=false;}
  });
 }
 if(new URLSearchParams(location.search).get("dashboard")==="1")$("auto-refresh-label").hidden=false;
