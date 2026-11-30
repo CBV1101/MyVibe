@@ -21,6 +21,7 @@ async function analyzeProfile(actor){
  try{
   const result=await MyVibeBluesky.fetchPublicPosts(actor);
   if(id!==lookup)return;
+  if(MyVibeBluesky.isDid(actor)&&result.profile.did!==actor)throw new Error("Account identity mismatch.");
   $("profile-handle").value=result.profile.handle;
   const report=MyVibeArchive.analyzeArchive(result.posts,MyVibeTone,MyVibeHistory);
   if(MyVibeBluesky.isDid(result.profile.did)){account=result.profile;$("proof-start").disabled=false;}
@@ -35,6 +36,7 @@ async function analyzeProfile(actor){
   $("profile-status").textContent="@"+result.profile.handle+" · Private estimate · Ownership not verified · Limited feed"+(result.coverage?" · "+result.coverage.duplicates+" duplicates excluded · "+result.coverage.excluded+" other entries excluded · "+result.coverage.stopReason.replace(/_/g," "):"");
   for(const key of ["profile-score","profile-badge","profile-stats","profile-breakdown"])$(key).hidden=false;
   $("empty").hidden=true;
+  recordTrend(actor,result.profile.did,report,id);
  }catch(error){if(id===lookup)$("profile-status").textContent=error.message||"Lookup failed.";}
  finally{if(id===lookup)$("profile-fetch").disabled=false;}
 }
@@ -125,7 +127,7 @@ $("remember-account").addEventListener("click",()=>{
  });
 });
 $("forget-account").addEventListener("click",()=>{
- stopAutoRefresh();
+ stopAutoRefresh();clearTrends();
  lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Account cleared.";
  chrome.storage.local.remove(accountKey,()=>{
   if(chrome.runtime.lastError){$("remembered-account").textContent="Could not forget account.";return;}
@@ -144,7 +146,7 @@ $("refresh-remembered").addEventListener("click",()=>{
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=="local"||!changes[accountKey])return;
- stopAutoRefresh();
+ stopAutoRefresh();clearTrends();
  if(!changes[accountKey].newValue){lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Remembered account removed.";}
  showRemembered();
 });
@@ -182,3 +184,27 @@ $("auto-refresh").addEventListener("change",()=>{
  autoTick(epoch);
 });
 window.addEventListener("pagehide",stopAutoRefresh);
+
+let trendRows=[],trendDid=null,trendEpoch=0;
+function renderTrends(){
+ const summary=MyVibeSnapshots.summarize(trendRows);
+ $("trend-summary").textContent=summary.count+" daily snapshots"+(summary.delta===null?"":" · change "+(summary.delta>0?"+":"")+summary.delta+" points");
+ $("trend-list").replaceChildren(...trendRows.map(s=>{
+  const li=document.createElement("li");li.textContent=new Date(s.at).toISOString().slice(0,10)+" · "+s.score.toFixed(1)+" / 100 · "+s.count+" posts";return li;
+ }));
+}
+function clearTrends(){trendEpoch++;trendRows=[];trendDid=null;$("track-trends").checked=false;renderTrends();}
+function recordTrend(actor,did,report,id){
+ if(!$("track-trends").checked||actor!==did||!MyVibeBluesky.isDid(did))return;
+ const epoch=trendEpoch;
+ chrome.storage.local.get({[accountKey]:null},data=>{
+  if(chrome.runtime.lastError||id!==lookup||epoch!==trendEpoch||!$("track-trends").checked||!validRemembered(data[accountKey])||data[accountKey].did!==did)return;
+  if(trendDid!==did){trendRows=[];trendDid=did;}
+  trendRows=MyVibeSnapshots.append(trendRows,report);renderTrends();
+ });
+}
+if(new URLSearchParams(location.search).get("dashboard")==="1")$("session-trends").hidden=false;
+$("track-trends").addEventListener("change",()=>{if(!$("track-trends").checked)clearTrends();});
+$("clear-trends").addEventListener("click",clearTrends);
+window.addEventListener("pagehide",clearTrends);
+renderTrends();

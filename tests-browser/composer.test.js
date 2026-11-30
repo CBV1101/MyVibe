@@ -363,3 +363,22 @@ test("aggregate snapshots are bounded, daily, and strip raw content",()=>{
  assert.equal("text" in first[0],false);
  assert.throws(()=>append([],{score:101,count:1},at));
 });
+
+test("dashboard trends require opt-in and remembered DID, and clear on withdrawal",async t=>{
+ const page=await setup(t);
+ const did="did:plc:"+"a".repeat(24);
+ await page.goto("file://"+path.join(extension,"popup.html")+"?dashboard=1");
+ await page.evaluate(did=>{
+  window.__myvibeData.myvibeRememberedAccount={did,handle:"example.bsky.social",kind:"local_control_observation",publicEligible:false};
+  MyVibeBluesky.fetchPublicPosts=async actor=>({profile:{did,handle:"example.bsky.social"},posts:[{text:"Thank you for your help!",date:null}]});
+ },did);
+ await page.evaluate(()=>showRemembered());
+ await page.locator("#refresh-remembered").click();
+ await page.locator("#profile-score").waitFor({state:"visible"});
+ assert.equal(await page.locator("#trend-list li").count(),0);
+ await page.locator("#track-trends").check();
+ await page.locator("#refresh-remembered").click();
+ await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
+ await page.locator("#track-trends").uncheck();
+ assert.equal(await page.locator("#trend-list li").count(),0);
+});
