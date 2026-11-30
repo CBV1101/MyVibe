@@ -10,7 +10,7 @@
  panel.id="myvibe-tone-panel";
  panel.setAttribute("aria-label","MyVibe writing coach");
  panel.style.cssText="display:none;position:fixed;z-index:2147483647;box-sizing:border-box;max-width:270px;width:calc(100vw - 24px);max-height:min(75vh,600px);overflow:auto;background:#faf9fc;color:#393544;border:1px solid #ded9e7;border-radius:12px;padding:10px;font:12px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px #0002";
- panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px"><strong>✦ MyVibes</strong><button type="button" data-close style="border:0;background:none;color:#393544;cursor:pointer" aria-label="Close writing coach">×</button></div><p data-status></p><div data-flags style="white-space:pre-line"></div><button type="button" data-rewrite style="display:none;margin-top:10px;border:0;border-radius:7px;padding:8px;background:#c6b4ff;color:#161526;cursor:pointer">Use local suggestion</button><details data-options><summary style="cursor:pointer;color:#71628b">More options</summary><details data-context style="margin-top:10px"><summary style="cursor:pointer">Optional conversation context for AI</summary><label style="display:block;margin:8px 0 5px" for="myvibe-ai-context">Paste only context you agree to share</label><textarea id="myvibe-ai-context" data-context-value rows="3" maxlength="1500" style="width:100%;max-width:100%;background:#fff;color:#393544;border:1px solid #77708d;border-radius:6px;padding:7px"></textarea><small>Context is sent only when you click Analyze with AI. Nothing is collected automatically.</small></details><button type="button" data-ai style="display:block;margin-top:10px;border:1px solid #a8c8ff;border-radius:7px;padding:7px;background:#edf1fa;color:#393544;cursor:pointer">Analyze with AI (opt-in)</button><div data-ai-result role="status" style="display:none;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;background:#edf1fa;border-radius:7px"></div><div data-ai-preview style="display:none;margin-top:8px"><strong>Optional rewrite preview</strong><p data-ai-text style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" data-ai-apply style="border:0;border-radius:7px;padding:7px;background:#c6b4ff;color:#161526;cursor:pointer">Use AI wording</button></div><small>Private feedback · AI is optional</small></details>';
+ panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px"><strong>✦ MyVibes</strong><button type="button" data-close style="border:0;background:none;color:#393544;cursor:pointer" aria-label="Close writing coach">×</button></div><p data-status style="margin:0"></p><div data-flags role="status" aria-live="polite" aria-atomic="true" style="white-space:pre-line"></div><button type="button" data-rewrite style="display:none;margin-top:10px;border:0;border-radius:7px;padding:8px;background:#c6b4ff;color:#161526;cursor:pointer">Use local suggestion</button><details data-options><summary style="cursor:pointer;color:#71628b">More options</summary><details data-context style="margin-top:10px"><summary style="cursor:pointer">Optional conversation context for AI</summary><label style="display:block;margin:8px 0 5px" for="myvibe-ai-context">Paste only context you agree to share</label><textarea id="myvibe-ai-context" data-context-value rows="3" maxlength="1500" style="width:100%;max-width:100%;background:#fff;color:#393544;border:1px solid #77708d;border-radius:6px;padding:7px"></textarea><small>Context is sent only when you click Analyze with AI. Nothing is collected automatically.</small></details><button type="button" data-ai style="display:block;margin-top:10px;border:1px solid #a8c8ff;border-radius:7px;padding:7px;background:#edf1fa;color:#393544;cursor:pointer">Analyze with AI (opt-in)</button><div data-ai-result role="status" style="display:none;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;background:#edf1fa;border-radius:7px"></div><div data-ai-preview style="display:none;margin-top:8px"><strong>Optional rewrite preview</strong><p data-ai-text style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" data-ai-apply style="border:0;border-radius:7px;padding:7px;background:#c6b4ff;color:#161526;cursor:pointer">Use AI wording</button></div><small>Private feedback · AI is optional</small></details>';
  document.documentElement.appendChild(panel);
  const el=s=>panel.querySelector(s);
  function textOf(node){return node?.matches("textarea,input")?node.value:(node?.innerText||"");}
@@ -42,7 +42,8 @@
   if(dismissed===active){panel.style.display="none";return;}
   if(!result.flags.length){panel.style.display="none";return;}
   el("[data-status]").textContent="";
-  el("[data-flags]").textContent=result.flags.slice(0,1).map(f=>(f.label==="Identity-directed hostility"?"Hate speech":f.label)+"\nConsider: "+f.tip).join("");
+  const feedback=result.flags.slice(0,1).map(f=>(f.label==="Identity-directed hostility"?"Hate speech":f.label)+"\nConsider: "+f.tip).join("");
+  if(el("[data-flags]").textContent!==feedback)el("[data-flags]").textContent=feedback;
   el("[data-rewrite]").style.display=result.changed?"block":"none";
   panel.style.display="block";
   positionCoach();
@@ -89,11 +90,12 @@
  window.addEventListener("resize",()=>{if(active&&panel.style.display!=="none")positionCoach();},{passive:true});
  document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&panel.style.display!=="none"&&(panel.contains(document.activeElement)||document.activeElement===active)){
-   event.stopPropagation();dismissed=active;hideCoach();el("[data-context-value]").value="";
+   event.stopPropagation();dismissCoach();
   }
  },true);
  document.addEventListener("focusin",event=>{
-  if(!coachEnabled||!isEditor(event.target))return;
+  if(panel.contains(event.target))return;
+  if(!coachEnabled||!isEditor(event.target)){if(active)hideCoach();return;}
   if(dismissed&&dismissed!==event.target)dismissed=null;
   if(active!==event.target){active=event.target;clearReview();el("[data-context-value]").value="";}
   draw();
@@ -110,7 +112,8 @@
   if(active&&!usableEditor(active)){hideCoach();}
  });
  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","style","class","aria-hidden","inert","contenteditable","readonly","disabled"]});
- el("[data-close]").addEventListener("click",()=>{dismissed=active;hideCoach();el("[data-context-value]").value="";});
+ function dismissCoach(){const editor=active;dismissed=editor;hideCoach();el("[data-context-value]").value="";if(editor&&document.contains(editor))editor.focus({preventScroll:true});}
+ el("[data-close]").addEventListener("click",dismissCoach);
  el("[data-rewrite]").addEventListener("click",()=>{
   if(!usableEditor(active))return;
   const {suggestion,changed}=MyVibeTone.analyze(textOf(active));if(changed)insertIntoEditor(active,suggestion);
