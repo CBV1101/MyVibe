@@ -42,6 +42,10 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
    await social.locator("#myvibe-tone-panel").waitFor({state:"visible"});
    assert.match(await social.locator("[data-flags]").textContent(),/Consider:/);
    assert.equal(await social.locator("[data-options]").isVisible(),false);
+   assert.equal(await social.locator("[data-flags]").getAttribute("aria-live"),"polite");
+   await social.locator("[data-close]").click();
+   await social.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+   assert.equal(await social.evaluate(()=>document.activeElement.id),"draft");
    await social.locator("#draft").fill("I disagree with your argument.");
    await social.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
    await social.close();
