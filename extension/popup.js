@@ -122,8 +122,14 @@ function showRemembered(){
 $("remember-account").addEventListener("click",()=>{
  if(!observed)return;
  const value={...observed,kind:"local_control_observation",publicEligible:false};
- chrome.storage.local.set({[accountKey]:value},()=>{
-  if(chrome.runtime.lastError){$("remembered-account").textContent="Could not save account.";return;}
+ const epoch=proofEpoch;
+ checkpointLock(async()=>{
+  if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
+  const data=await storageRead({[accountKey]:null,[savedTrendKey]:null});
+  if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
+  if(data[savedTrendKey]&&data[savedTrendKey].did!==value.did)await storageRemove(savedTrendKey);
+  if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
+  await storageWrite({[accountKey]:value});
   showRemembered();
  });
 });
