@@ -38,12 +38,15 @@
   if(file.size>MyVibeBackup.MAX_BYTES){status.textContent="Backup exceeds the 1 MB limit.";return;}
   button.disabled=true;status.textContent="Validating private backup…";
   try{
+   if(!navigator.locks)throw new Error("Private storage locking unavailable.");
    const incoming=MyVibeBackup.parseBackup(await file.text(),MyVibeEvidence);
+   await navigator.locks.request("myvibe-checkpoints",async()=>{
    // Read just before writing so another page's latest samples are preserved.
    const current=await read(),merged=MyVibeBackup.mergeHistory(current.myvibeHistory,incoming,MyVibeEvidence);
    await new Promise((resolve,reject)=>chrome.storage.local.set({myvibeHistory:merged},()=>chrome.runtime.lastError?reject(new Error("Could not save backup. Please retry.")):resolve()));
    status.textContent="Restored "+incoming.length+" recognized private samples. "+merged.length+" unique samples retained. AI settings and sharing preferences unchanged.";
    refresh();
+   });
   }catch(error){status.textContent="Restore not completed: "+error.message;}
   finally{button.disabled=false;$("import-file").value="";}
  });
