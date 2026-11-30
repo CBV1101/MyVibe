@@ -226,7 +226,7 @@ $("restore-trends").addEventListener("click",()=>{
   if(epoch!==trendEpoch)return;
   const a=data[accountKey],saved=validRemembered(a)&&MyVibeSnapshots.readAccount(data[savedTrendKey],a.did);
   if(chrome.runtime.lastError||!saved){trendStatus("No matching saved history.");return;}
-  trendRows=saved.rows;trendDid=a.did;renderTrends();trendStatus("Loaded private history. Enable tracking to collect new snapshots.");
+  trendRows=saved.rows;trendDid=a.did;renderTrends();trendStatus(saved.rows.length?"Loaded private history. Enable tracking to collect new snapshots.":"No comparable saved scores remain. Older scoring versions and expired snapshots are excluded. Enable tracking to start a new series.");
  });
 });
 $("delete-trends").addEventListener("click",()=>{
