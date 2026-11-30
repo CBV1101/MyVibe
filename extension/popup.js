@@ -127,9 +127,11 @@ $("remember-account").addEventListener("click",()=>{
   if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
   const data=await storageRead({[accountKey]:null,[savedTrendKey]:null});
   if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
-  if(data[savedTrendKey]&&data[savedTrendKey].did!==value.did)await storageRemove(savedTrendKey);
-  if(epoch!==proofEpoch||!observed||observed.did!==value.did)return;
-  await storageWrite({[accountKey]:value});
+  const mismatched=!!data[savedTrendKey]&&data[savedTrendKey].did!==value.did;
+  // Publish identity and invalidation together; no observer should see a new identity
+  // paired with the previous account's saved rows.
+  await storageWrite(mismatched?{[accountKey]:value,[savedTrendKey]:null}:{[accountKey]:value});
+  if(mismatched)await storageRemove(savedTrendKey);
   showRemembered();
  });
 });
