@@ -33,10 +33,16 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   assert.equal(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeCoachSettings")).myvibeCoachSettings.enabled),false);
   await page.locator("#coach-enabled").check();
   await page.waitForFunction(async()=>{const d=await chrome.storage.local.get("myvibeCoachSettings");return d.myvibeCoachSettings?.enabled===true;});
+  // Simulate retained settings from an older development installation.
+  await page.evaluate(()=>chrome.storage.local.set({aiEnabled:true,aiToken:"synthetic-old-token"}));
+  await page.reload();
+  assert.equal(await page.locator("#ai-settings").isVisible(),false);
   for(const host of ["x.com","twitter.com","www.reddit.com","www.threads.net","bsky.app"]){
    const social=await context.newPage();
    social.on("pageerror",error=>errors.push(error.message));
    await social.route("https://"+host+"/**",route=>route.fulfill({status:200,contentType:"text/html",body:'<!doctype html><html><body><main><div id="draft" contenteditable="true" role="textbox" aria-label="Write a post"></div></main></body></html>'}));
+   const unexpected=[];
+   social.on("request",request=>{if(request.url().startsWith("http")&&!request.isNavigationRequest())unexpected.push(request.url());});
    await social.goto("https://"+host+"/");
    await social.locator("#draft").fill("You are an idiot.");
    await social.locator("#myvibe-tone-panel").waitFor({state:"visible"});
@@ -48,6 +54,7 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
    assert.equal(await social.evaluate(()=>document.activeElement.id),"draft");
    await social.locator("#draft").fill("I disagree with your argument.");
    await social.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+   assert.deepEqual(unexpected,[],"Unexpected network request while composing on "+host);
    await social.close();
   }
   const stored=await page.evaluate(()=>chrome.storage.local.get(null));
