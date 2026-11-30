@@ -30,6 +30,7 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   await page.waitForFunction(async()=>{const d=await chrome.storage.local.get("myvibeCoachSettings");return d.myvibeCoachSettings?.enabled===false;});
   await page.reload();
   await page.waitForFunction(()=>!document.querySelector("#coach-enabled").checked);
+  assert.equal(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeCoachSettings")).myvibeCoachSettings.enabled),false);
   await page.locator("#coach-enabled").check();
   await page.waitForFunction(async()=>{const d=await chrome.storage.local.get("myvibeCoachSettings");return d.myvibeCoachSettings?.enabled===true;});
   for(const host of ["x.com","twitter.com","www.reddit.com","www.threads.net","bsky.app"]){
