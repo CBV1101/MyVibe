@@ -10,4 +10,13 @@ edit("manifest.json",raw=>{const m=JSON.parse(raw);m.host_permissions=m.host_per
 edit("popup.html",s=>s.replace('id="ai-settings"','id="ai-settings" hidden style="display:none"').replace("Private prototype","Private beta").replace("No post text or score is retained.","Post text is not retained. Aggregate scores can be saved on request.").replace("Nothing is saved after closing this tab.","Session history is cleared on close unless explicitly saved."));
 edit("data.html",s=>s.replace("<section><h2>Connect Bluesky (development)","<section hidden style=\"display:none\"><h2>Connect Bluesky (development)"));
 edit("content.js",s=>s.replace("panel.innerHTML=","panel.innerHTML=").replace("<details data-options>","<details data-options hidden style=\"display:none\">"));
+// Hidden controls are not a security boundary: disable their handlers and remove developer pages.
+edit("popup.js",s=>s.replace(/document\.getElementById\("ai-settings"\)\.addEventListener\([^\n]+/,'document.getElementById("ai-settings").disabled=true;'));
+edit("data.js",s=>s.replace(/ \$\("open-oauth"\)\.addEventListener\("click",\(\)=>\{[\s\S]*?\n \}\);/,' $("open-oauth").disabled=true;'));
+edit("content.js",s=>s.replace('chrome.runtime.sendMessage({type:"MYVIBE_AI_ANALYZE",text:requestedText,context},(response)=>{','((message,callback)=>callback({error:"AI is unavailable in this beta."}))({type:"MYVIBE_AI_ANALYZE",text:requestedText,context},(response)=>{'));
+for(const name of ["background.js","ai-settings.html","ai-settings.js"])fs.rmSync(path.join(out,name),{force:true});
+for(const name of ["popup.js","data.js","content.js"]){
+ const code=fs.readFileSync(path.join(out,name),"utf8");
+ if(/127\.0\.0\.1|chrome\.runtime\.sendMessage|ai-settings\.html/.test(code))throw new Error("Developer route remains in "+name);
+}
 console.log("Standalone beta staged at "+out);
