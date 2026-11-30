@@ -30,7 +30,7 @@ async function setup(t,site="bsky.app"){
    storage:{onChanged:{addListener:fn=>window.__myvibeStorageListeners.push(fn)},local:{
     get:(defaults,callback)=>callback({...defaults,...window.__myvibeData}),
     set:(values,callback)=>{Object.assign(window.__myvibeData,values);for(const [key,value] of Object.entries(values))window.__myvibeStorageListeners.forEach(fn=>fn({[key]:{newValue:value}},"local"));callback?.()},
-    remove:(key,callback)=>{delete window.__myvibeData[key];callback?.()}
+    remove:(key,callback)=>{for(const k of Array.isArray(key)?key:[key]){const oldValue=window.__myvibeData[k];delete window.__myvibeData[k];if(oldValue!==undefined)window.__myvibeStorageListeners.forEach(fn=>fn({[k]:{oldValue}},"local"));}callback?.()}
    }}
   };
  });
@@ -395,4 +395,27 @@ test("persisted trend history rejects wrong accounts and absent consent and prun
  assert.deepEqual(readAccount(value,did,now).rows,rows);
  assert.equal(readAccount(value,"other",now),null);
  assert.equal(readAccount({...value,consent:false},did,now),null);
+});
+
+test("saved score history restores after session clear and is deleted on explicit forget",async t=>{
+ const page=await setup(t);
+ const did="did:plc:"+"a".repeat(24);
+ await page.goto("file://"+path.join(extension,"popup.html")+"?dashboard=1");
+ await page.evaluate(did=>{
+  window.__myvibeData.myvibeRememberedAccount={did,handle:"example.bsky.social",kind:"local_control_observation",publicEligible:false};
+  MyVibeBluesky.fetchPublicPosts=async()=>({profile:{did,handle:"example.bsky.social"},posts:[{text:"Thank you for your help!",date:null}]});
+  showRemembered();
+ },did);
+ await page.locator("#track-trends").check();
+ await page.locator("#refresh-remembered").click();
+ await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===1);
+ await page.locator("#save-trends").click();
+ const saved=await page.evaluate(()=>window.__myvibeData.myvibeSavedTrends);
+ assert.equal(saved.did,did);assert.equal(saved.rows.length,1);assert.equal("text" in saved.rows[0],false);
+ await page.locator("#clear-trends").click();
+ await page.locator("#restore-trends").click();
+ assert.equal(await page.locator("#trend-list li").count(),1);
+ await page.locator("#forget-account").click();
+ assert.equal(await page.evaluate(()=>window.__myvibeData.myvibeSavedTrends),undefined);
+ assert.equal(await page.locator("#trend-list li").count(),0);
 });

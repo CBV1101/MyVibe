@@ -129,7 +129,7 @@ $("remember-account").addEventListener("click",()=>{
 $("forget-account").addEventListener("click",()=>{
  stopAutoRefresh();clearTrends();
  lookup++;hideProfile();$("profile-fetch").disabled=false;$("profile-status").textContent="Account cleared.";
- chrome.storage.local.remove(accountKey,()=>{
+ chrome.storage.local.remove([accountKey,"myvibeSavedTrends"],()=>{
   if(chrome.runtime.lastError){$("remembered-account").textContent="Could not forget account.";return;}
   showRemembered();
  });
@@ -235,6 +235,6 @@ $("delete-trends").addEventListener("click",()=>{
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=="local")return;
- if(changes[accountKey])chrome.storage.local.remove(savedTrendKey);
- if(changes[savedTrendKey]&&!changes[savedTrendKey].newValue)clearTrends();
+ if(changes[accountKey]&&changes[accountKey].oldValue?.did!==changes[accountKey].newValue?.did)chrome.storage.local.remove(savedTrendKey);
+ if(changes[savedTrendKey]&&!changes[savedTrendKey].newValue){clearTrends();trendStatus("Saved history removed.");}
 });
