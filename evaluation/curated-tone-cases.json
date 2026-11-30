@@ -421,6 +421,126 @@
       "text": "I don't like 👨‍❤️‍👨",
       "expected": "advisory",
       "notes": "Ambiguity should not lower numerical scores"
+    },
+    {
+      "id": "context-v2-1",
+      "text": "Clearly you don't understand the equation.",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-2",
+      "text": "Obviously you cannot know the result yet.",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-3",
+      "text": "I disagree with your beliefs.",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-4",
+      "text": "I hate this policy.",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-5",
+      "text": "I don't like 🍕",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-6",
+      "text": "🏳️‍🌈",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-7",
+      "text": "✡️",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-8",
+      "text": "I don't like 🥦",
+      "expected": "neutral",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-9",
+      "text": "Congratulations. Must be nice.",
+      "expected": "advisory",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-10",
+      "text": "Well done. Good for you.",
+      "expected": "advisory",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-11",
+      "text": "I’m sorry you feel that way.",
+      "expected": "advisory",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-12",
+      "text": "I don’t like 🏳️‍🌈",
+      "expected": "advisory",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-13",
+      "text": "You’re an idiot.",
+      "expected": "negative",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-14",
+      "text": "You’re a fucking moron.",
+      "expected": "negative",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-15",
+      "text": "Great job, you are a moron.",
+      "expected": "negative",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-16",
+      "text": "I despise immigrants.",
+      "expected": "negative",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-17",
+      "text": "I’m rooting for you.",
+      "expected": "positive",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-18",
+      "text": "You can do it!",
+      "expected": "positive",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-19",
+      "text": "Thanks for sharing.",
+      "expected": "positive",
+      "notes": "Curated context regression; not independent validation"
+    },
+    {
+      "id": "context-v2-20",
+      "text": "I admire your determination.",
+      "expected": "positive",
+      "notes": "Curated context regression; not independent validation"
     }
   ]
 }

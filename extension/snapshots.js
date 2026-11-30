@@ -1,7 +1,7 @@
 /* Aggregate-only local history; never evidence of public reputation. */
 (function(root){
  "use strict";
- const MAX=90,DAY=86400000,MODEL="heuristic-v0.6";
+ const MAX=90,DAY=86400000,MODEL="heuristic-v0.7";
  function valid(s){return !!s&&Number.isSafeInteger(s.at)&&s.at>0&&Number.isFinite(s.score)&&s.score>=0&&s.score<=100&&Number.isSafeInteger(s.count)&&s.count>0&&s.count<=5000&&s.model===MODEL;}
  function append(history,report,at=Date.now()){
   const next={at,score:report.score,count:report.count,model:MODEL};
