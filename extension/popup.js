@@ -69,12 +69,13 @@ function saveControl(update){
   });
  });
 }
-document.getElementById("coach-enabled").addEventListener("change",event=>saveControl(s=>({...s,enabled:event.target.checked})));
+document.getElementById("coach-enabled").addEventListener("change",event=>{const enabled=event.target.checked;saveControl(s=>({...s,enabled}));});
 document.getElementById("site-choice").addEventListener("change",()=>chrome.storage.local.get({[siteKey]:defaults},data=>showControls(data[siteKey])));
 document.getElementById("site-enabled").addEventListener("change",event=>{
  const site=document.getElementById("site-choice").value;
  if(!site)return;
- saveControl(s=>({...s,disabledSites:event.target.checked?s.disabledSites.filter(x=>x!==site):[...new Set([...s.disabledSites,site])]}));
+ const enabled=event.target.checked;
+ saveControl(s=>({...s,disabledSites:enabled?s.disabledSites.filter(x=>x!==site):[...new Set([...s.disabledSites,site])]}));
 });
 chrome.storage.local.get({[siteKey]:defaults},data=>showControls(data[siteKey]));
 
