@@ -74,6 +74,28 @@ test("standalone beta installs in Chromium and opens its real dashboard",async t
   await page.evaluate(()=>window.releaseTestLock());
   await page.waitForFunction(async()=> !(await chrome.storage.local.get("myvibeSavedTrends")).myvibeSavedTrends);
   await page.waitForFunction(()=>document.querySelectorAll("#trend-list li").length===0);
+  // Two real extension data pages must serialize backup imports.
+  const dataA=await context.newPage(),dataB=await context.newPage();
+  for(const tab of [dataA,dataB]){
+   tab.on("pageerror",error=>errors.push(error.message));
+   await tab.goto("chrome-extension://"+id+"/data.html");
+  }
+  for(const [index,tab] of [dataA,dataB].entries()){
+   const backup=await tab.evaluate(index=>({format:MyVibeBackup.FORMAT,history:[MyVibeEvidence.createDraftSample({result:{score:50+index},platform:"x.com",at:1700000000000+index})]}),index);
+   await tab.locator("#import-file").setInputFiles({name:"backup.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(backup))});
+  }
+  await page.evaluate(()=>{window.lockEntered=false;navigator.locks.request("myvibe-checkpoints",()=>new Promise(resolve=>{window.releaseTestLock=resolve;window.lockEntered=true;}));});
+  await page.waitForFunction(()=>window.lockEntered);
+  await Promise.all([dataA.locator("#import").click(),dataB.locator("#import").click()]);
+  await page.waitForFunction(async()=> (await navigator.locks.query()).pending.filter(x=>x.name==="myvibe-checkpoints").length===2);
+  assert.equal(await page.evaluate(async()=> ((await chrome.storage.local.get("myvibeHistory")).myvibeHistory||[]).length),0);
+  await page.evaluate(()=>window.releaseTestLock());
+  for(const tab of [dataA,dataB])await tab.waitForFunction(()=>document.querySelector("#import-status").textContent.startsWith("Restored "));
+  assert.deepEqual(await page.evaluate(async()=> (await chrome.storage.local.get("myvibeHistory")).myvibeHistory.map(x=>x.score)),[50,51]);
+  dataA.once("dialog",dialog=>dialog.accept());
+  await dataA.locator("#delete").click();
+  await page.waitForFunction(async()=> !(await chrome.storage.local.get("myvibeHistory")).myvibeHistory);
+  await dataA.close();await dataB.close();
   await other.close();
   assert.deepEqual(errors,[]);
  }finally{if(context)await context.close();fs.rmSync(profile,{recursive:true,force:true});}
