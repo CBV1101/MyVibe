@@ -9,7 +9,8 @@
     "check": "node --check extension/content.js && node --check extension/background.js && node --check extension/review.js && node --check server/server.js && node --check extension/ai-settings.js && node --check extension/evidence.js && node --check extension/data.js && node --check extension/bluesky.js && node --check extension/insights.js && node --check extension/trace.js && node --check extension/sharing.js && node --check server/account-oauth.js && node --check server/account-ui.js && node --check extension/data.js && node --check server/owned-posts.js && node --check server/owner-review.js && node --check scripts/evaluate-tone.js && node --check tests-browser/composer.test.js",
     "oauth:dev": "node server/account-oauth.js",
     "evaluate": "node scripts/evaluate-tone.js",
-    "test:browser": "node --test tests-browser/*.test.js"
+    "test:browser": "node --test tests-browser/*.test.js",
+    "build:beta": "node scripts/build-beta.js"
   },
   "engines": {
     "node": ">=20"
