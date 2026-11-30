@@ -19,4 +19,19 @@ for(const name of ["popup.js","data.js","content.js"]){
  const code=fs.readFileSync(path.join(out,name),"utf8");
  if(/127\.0\.0\.1|chrome\.runtime\.sendMessage|ai-settings\.html/.test(code))throw new Error("Developer route remains in "+name);
 }
+// Fail closed if future development expands the beta's browser access.
+const manifest=JSON.parse(fs.readFileSync(path.join(out,"manifest.json"),"utf8"));
+const assert=require("node:assert/strict");
+assert.deepEqual(manifest.permissions,["storage"]);
+assert.deepEqual(manifest.host_permissions,["https://public.api.bsky.app/*"]);
+assert.equal(manifest.content_scripts.length,1);
+assert.deepEqual(manifest.content_scripts[0].matches,["https://x.com/*","https://twitter.com/*","https://www.reddit.com/*","https://www.threads.net/*","https://bsky.app/*"]);
+for(const key of ["background","optional_permissions","optional_host_permissions","externally_connectable","web_accessible_resources","oauth2","sandbox"])assert.equal(manifest[key],undefined,"Unexpected beta manifest capability: "+key);
+for(const entry of fs.readdirSync(out,{withFileTypes:true})){
+ assert.ok(entry.isFile(),"Unexpected directory in beta package");
+ if(entry.name.endsWith(".js")||entry.name.endsWith(".html")){
+  const code=fs.readFileSync(path.join(out,entry.name),"utf8");
+  assert.doesNotMatch(code,/https?:[/][/](?:localhost|127[.]0[.]0[.]1)(?=[:/])/i,"Local development endpoint in "+entry.name);
+ }
+}
 console.log("Standalone beta staged at "+out);
