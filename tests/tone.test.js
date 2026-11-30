@@ -32,9 +32,9 @@ test("clear personal attacks reduce the score",()=>{
   assert.ok(analyze(message).score<50,message);
  }
 });
-test("dismissive phrasing gets small penalty unlike personal attacks",()=>{
+test("strong criticism remains neutral unlike personal attacks",()=>{
  const dismissive=analyze("That argument is ridiculous");
- assert.ok(dismissive.score<50);
+ assert.equal(dismissive.score,50);
  assert.ok(dismissive.score>analyze("You are an idiot").score);
 });
 test("encouragement and congratulations raise scores",()=>{
@@ -77,8 +77,8 @@ test("graded penalties distinguish post, person, religion and profane personal i
  const religion=analyze("Your religion is dumb").score;
  const person=analyze("You are dumb").score;
  const severe=analyze("You're a fucking idiot").score;
- assert.equal(post,43);
- assert.equal(religion,43);
+ assert.equal(post,50);
+ assert.equal(religion,50);
  assert.equal(person,22);
  assert.equal(severe,2);
  assert.ok(severe<person && person<post);
@@ -103,4 +103,10 @@ test("food emoji is ordinary neutral expression",()=>{
 test("emoji alone does not affect positive credit",()=>{
  assert.equal(analyze("Congratulations ❤️").score,analyze("Congratulations").score);
  assert.equal(analyze("❤️").score,50);
+});
+
+test("criticism of ideas and mention of insults are not personal attacks",()=>{
+ for(const message of ["Your argument is ridiculous.","This belief is stupid.","The word idiot is an insult.","Please do not call people an idiot."])assert.equal(analyze(message).score,50,message);
+ assert.ok(analyze("You’re an idiot.").score<50);
+ assert.ok(analyze("He is an idiot.").score<50);
 });
