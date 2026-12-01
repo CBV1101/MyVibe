@@ -8,6 +8,7 @@ const pathModule=require("node:path");
 const {randomBytes,timingSafeEqual}=require("node:crypto");
 const {cleanHandle,isDid}=require("../extension/bluesky.js");
 const {getOwnedPosts}=require("./owned-posts.js");
+const {createUsageBudget}=require("./usage-budget.js");
 const MAX_PENDING=100,MAX_SESSIONS=100,TTL=10*60*1000,SESSION_TTL=60*60*1000;
 const LOCAL_REDIRECT_URI="http://127.0.0.1:4318/oauth/callback";
 const LOCAL_CLIENT_ID="http://localhost?redirect_uri="+encodeURIComponent(LOCAL_REDIRECT_URI)+"&scope=atproto";
@@ -24,7 +25,7 @@ const token=()=>randomBytes(32).toString("base64url");
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&x.length>0&&timingSafeEqual(x,y);}
 function cookies(req){return Object.fromEntries(String(req.headers.cookie||"").split(";").map(x=>x.trim().split("=")).filter(x=>x.length===2));}
 function path(url){return new URL(url,"http://127.0.0.1");}
-function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts}){
+function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock})}){
  if(!oauth||typeof oauth.authorize!=="function"||typeof oauth.callback!=="function")throw new TypeError("OAuth client required");
  const pending=new Map(),sessions=new Map();
  const server=http.createServer(async(req,res)=>{
@@ -112,6 +113,29 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts}){
     if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
     return send(200,{source:"bluesky_public_appview",did:connected.did,posts:result.posts,complete:false,warning:"This feed is incomplete and scores are private heuristic estimates.",hasMore:Boolean(result.hasMore),verifiedAccountSession:true,publicScore:null,publicBadgeEnabled:false});
    }catch(_error){return send(502,{error:"Could not retrieve account posts"})}
+  }
+  if(req.method==="POST"&&url.pathname==="/account/analyze"){
+   if(!connected)return send(401,{error:"Authentication required"});
+   if(typeof analyze!=="function")return send(503,{error:"AI unavailable"});
+   const origin=req.headers.origin,site=req.headers["sec-fetch-site"];
+   if((origin&&origin!=="http://"+expectedHost)||(site&&site!=="same-origin"&&site!=="none")||!equal(req.headers["x-myvibe-csrf"],connected.csrf))return send(403,{error:"Session validation required"});
+   if(req.headers["content-type"]?.split(";")[0]!=="application/json")return send(415,{error:"JSON required"});
+   let value;
+   try{
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>20000)return send(413,{error:"Request too large"});chunks.push(chunk);}
+    value=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+   }catch{return send(400,{error:"Invalid JSON"});}
+   if(value?.consent!==true||typeof value.text!=="string"||!value.text.trim()||value.text.length>3000||typeof (value.context??"")!=="string"||(value.context??"").length>1500)return send(400,{error:"Explicit consent and valid draft required"});
+   if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
+   const reservation=budget.reserve(connected.did);
+   if(!reservation.allowed)return send(429,{error:"AI usage limit reached"});
+   try{
+    const result=await analyze(value.text,value.context??"");
+    if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
+    return send(200,{analysis:result,remaining:reservation.remaining});
+   }catch{return send(502,{error:"Analysis unavailable"});}
+   finally{reservation.release();}
   }
   if(req.method==="POST"&&url.pathname==="/disconnect"){
    // Require no cross-origin browser requests and enforce Fetch Metadata when supplied.
