@@ -92,6 +92,7 @@
    if(isEditor(focused)){active=focused;clearReview();draw();}
   }
  });
+ window.addEventListener("popstate",()=>{if(active&&!usableEditor(active))hideCoach();});
  window.addEventListener("scroll",()=>{if(active)positionCoach();},{capture:true,passive:true});
  window.addEventListener("resize",()=>{if(active&&panel.style.display!=="none")positionCoach();},{passive:true});
  document.addEventListener("keydown",event=>{
@@ -117,7 +118,7 @@
  const observer=new MutationObserver(()=>{
   if(active&&!usableEditor(active)){hideCoach();}
  });
- observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","style","class","aria-hidden","inert","contenteditable","readonly","disabled"]});
+ observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","style","class","aria-hidden","inert","contenteditable","readonly","disabled","aria-label","placeholder","data-placeholder","aria-readonly","role","type","data-myvibe-ignore"]});
  function dismissCoach(){const editor=active;dismissed=editor;hideCoach();el("[data-context-value]").value="";if(editor&&document.contains(editor))editor.focus({preventScroll:true});}
  el("[data-close]").addEventListener("click",dismissCoach);
  el("[data-rewrite]").addEventListener("click",()=>{

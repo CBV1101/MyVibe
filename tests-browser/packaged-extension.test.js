@@ -95,6 +95,11 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
    await page.waitForTimeout(500);
    assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);
   }
+  await page.locator("#draft").fill("You are dumb.");
+  await page.locator("#myvibe-tone-panel").waitFor({state:"visible"});
+  await page.locator("#draft").evaluate(node=>node.setAttribute("aria-label","Private message"));
+  await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+  await page.locator("#draft").evaluate(node=>node.setAttribute("aria-label","Post"));
   await page.evaluate(()=>history.pushState(null,"","/messages"));
   await page.locator("#draft").fill("You are dumb.");
   await page.waitForTimeout(500);
