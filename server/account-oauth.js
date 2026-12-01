@@ -182,6 +182,7 @@ if(require.main===module)(async()=>{
  try{
   // This service MUST NOT be Internet exposed. Production needs persistent encrypted
   // session stores, TLS, account identities, vetted metadata and CSRF handling.
+  require("./runtime-config.js").validateRuntimeConfig(process.env);
   const stores=configureOAuthStores(process.env);
   const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"",stores);
   const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
@@ -190,6 +191,6 @@ if(require.main===module)(async()=>{
   const budget=createUsageBudget({ledger});
   const {server}=createAccountServer({oauth:client,analyze,subscriptions,budget,enforcePro:process.env.MYVIBE_ENFORCE_PRO==="1"});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
- }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
+ }catch(e){process.stderr.write("OAuth setup failed. Check local configuration and storage permissions.\n");process.exitCode=1}
 })();
 module.exports={configureOAuthStores,createAccountServer,makeOAuthClient,createStore,equal,resolveClientId,LOCAL_CLIENT_ID,LOCAL_REDIRECT_URI};
