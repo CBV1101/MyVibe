@@ -8,7 +8,7 @@ const pathModule=require("node:path");
 const {randomBytes,timingSafeEqual}=require("node:crypto");
 const {cleanHandle,isDid}=require("../extension/bluesky.js");
 const {getOwnedPosts}=require("./owned-posts.js");
-const MAX_PENDING=100,TTL=10*60*1000,SESSION_TTL=60*60*1000;
+const MAX_PENDING=100,MAX_SESSIONS=100,TTL=10*60*1000,SESSION_TTL=60*60*1000;
 const LOCAL_REDIRECT_URI="http://127.0.0.1:4318/oauth/callback";
 const LOCAL_CLIENT_ID="http://localhost?redirect_uri="+encodeURIComponent(LOCAL_REDIRECT_URI)+"&scope=atproto";
 function resolveClientId(value){
@@ -54,7 +54,8 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts}){
     if(pending.size>=MAX_PENDING)return send(429,{error:"Too many pending logins"});
     const browser=token(),state=token();
     pending.set(browser,{state,created:clock()});
-    const destination=await oauth.authorize(handle,{state});
+    let destination;
+    try{destination=await oauth.authorize(handle,{state});}catch(error){pending.delete(browser);throw error;}
     const parsed=new URL(String(destination));
     if(parsed.protocol!=="https:")throw new Error("OAuth authorization URL must be HTTPS");
     // Only an AT Protocol SDK-produced URL is accepted; not a user-supplied redirect.
@@ -75,6 +76,9 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts}){
      if(typeof session?.signOut==="function")try{await session.signOut()}catch{}
      return send(403,{error:"Account link verification failed"});
     }
+    const previous=c.mv_session;
+    if(previous)sessions.delete(previous);
+    if(sessions.size>=MAX_SESSIONS)return send(429,{error:"Too many active sessions"});
     const sid=token();
     sessions.set(sid,{did:session.did,linkedAt:clock(),csrf:token()});
     res.setHeader("Set-Cookie",["mv_session="+sid+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600","mv_oauth=; HttpOnly; SameSite=Lax; Path=/oauth; Max-Age=0"]);
@@ -105,6 +109,7 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts}){
     if(result?.did!==connected.did||!Array.isArray(result?.posts)||
        result.posts.length>300||result.posts.some(p=>p.authorDid!==connected.did||typeof p.text!=="string"||p.text.length>4000||!p.text.trim()||typeof p.uri!=="string"||!p.uri.startsWith("at://"+connected.did+"/app.bsky.feed.post/")))
       throw new Error("Post source attribution mismatch");
+    if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
     return send(200,{source:"bluesky_public_appview",did:connected.did,posts:result.posts,complete:false,warning:"This feed is incomplete and scores are private heuristic estimates.",hasMore:Boolean(result.hasMore),verifiedAccountSession:true,publicScore:null,publicBadgeEnabled:false});
    }catch(_error){return send(502,{error:"Could not retrieve account posts"})}
   }
