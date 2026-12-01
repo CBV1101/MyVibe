@@ -25,7 +25,7 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   await context.route("**/*",route=>{
    const url=route.request().url();
    requests.push(url);
-   if(url==="https://bsky.app/myvibe-test")return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea></body></html>'});
+   if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><div id="rich" contenteditable="true" role="textbox"></div></body></html>'});
    return route.abort();
   });
   const page=await context.newPage();
@@ -41,7 +41,19 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   assert.equal(await page.locator("[data-record]").count(),0);
   await page.locator("[data-close]").click();
   await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
-  assert.ok(requests.every(url=>url==="https://bsky.app/myvibe-test"||url==="https://bsky.app/favicon.ico"),"Unexpected page request: "+requests.join(", "));
+  for(const site of ["x.com","twitter.com","www.reddit.com","www.threads.net","bsky.app"]){
+   await page.goto("https://"+site+"/myvibe-test");
+   await page.locator("#rich").fill("You are dumb.");
+   await page.locator("#myvibe-tone-panel").waitFor({state:"visible",timeout:10000});
+   assert.equal(await page.locator("#rich").textContent(),"You are dumb.");
+   await page.locator("#rich").fill("I disagree with your argument.");
+   await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+  }
+  await page.goto("https://example.invalid/myvibe-test");
+  await page.locator("#draft").fill("You are dumb.");
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#myvibe-tone-panel").count(),0);
+  assert.ok(requests.every(url=>/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/(?:myvibe-test|favicon\.ico)$/.test(url)),"Unexpected page request: "+requests.join(", "));
  }finally{
   await context?.close();
   fs.rmSync(temp,{recursive:true,force:true});
