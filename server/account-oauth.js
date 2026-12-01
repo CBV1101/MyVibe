@@ -89,7 +89,7 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
   const sid=c.mv_session,connected=sid&&sessions.get(sid);
   if(req.method==="GET"&&url.pathname==="/account"){
    if(!connected)return send(200,{linked:false,publicScore:null,publicBadgeEnabled:false});
-   return send(200,{linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,csrf:connected.csrf});
+   return send(200,{linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,aiAvailable:typeof analyze==="function",csrf:connected.csrf});
   }
   if(req.method==="GET"&&url.pathname==="/account/posts"){
    if(!connected)return send(401,{error:"Authentication required"});
@@ -166,7 +166,8 @@ if(require.main===module)(async()=>{
   // This service MUST NOT be Internet exposed. Production needs persistent encrypted
   // session stores, TLS, account identities, vetted metadata and CSRF handling.
   const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"");
-  const {server}=createAccountServer({oauth:client});
+  const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
+  const {server}=createAccountServer({oauth:client,analyze});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
  }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
 })();
