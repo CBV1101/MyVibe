@@ -1,0 +1,49 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+const {execFileSync}=require("node:child_process");
+
+test("packaged MV3 extension injects local coach with real Chrome APIs", {timeout:60000}, async()=>{
+ const root=path.resolve(__dirname,"..");
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"myvibe-chrome-"));
+ let context;
+ try{
+  fs.cpSync(path.join(root,"extension"),path.join(temp,"extension"),{recursive:true});
+  fs.mkdirSync(path.join(temp,"scripts"));
+  fs.copyFileSync(path.join(root,"scripts","build-beta.js"),path.join(temp,"scripts","build-beta.js"));
+  execFileSync(process.execPath,[path.join(temp,"scripts","build-beta.js")]);
+  const stage=path.join(temp,"dist","beta");
+  context=await chromium.launchPersistentContext(path.join(temp,"profile"),{
+   channel:"chromium",headless:true,
+   args:["--disable-extensions-except="+stage,"--load-extension="+stage]
+  });
+  const requests=[];
+  await context.route("**/*",route=>{
+   const url=route.request().url();
+   requests.push(url);
+   if(url==="https://bsky.app/myvibe-test")return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea></body></html>'});
+   return route.abort();
+  });
+  const page=await context.newPage();
+  await page.goto("https://bsky.app/myvibe-test");
+  await page.locator("#draft").fill("I disagree with your argument.");
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);
+  await page.locator("#draft").fill("You are dumb.");
+  await page.locator("#myvibe-tone-panel").waitFor({state:"visible",timeout:10000});
+  assert.ok((await page.locator("[data-flags]").textContent()).includes("Consider:"));
+  assert.equal(await page.locator("[data-options]").isVisible(),false);
+  assert.equal(await page.locator("#draft").inputValue(),"You are dumb.");
+  assert.equal(await page.locator("[data-record]").count(),0);
+  await page.locator("[data-close]").click();
+  await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+  assert.ok(requests.every(url=>url==="https://bsky.app/myvibe-test"||url==="https://bsky.app/favicon.ico"),"Unexpected page request: "+requests.join(", "));
+ }finally{
+  await context?.close();
+  fs.rmSync(temp,{recursive:true,force:true});
+ }
+});
