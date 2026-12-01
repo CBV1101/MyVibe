@@ -2,3 +2,9 @@
 .review-entry{border-top:1px solid #e3e7ee;padding:12px 0;overflow-wrap:anywhere}.review-entry p{white-space:pre-wrap}.review-entry small{display:block;color:#536579}.review-entry a{display:inline-block;margin:5px 0;color:#245b89}#review-summary{margin:16px 0;padding:12px;border-radius:10px;background:#f7f9fc}
 
 #review-filter{display:block;padding:9px;border:1px solid #aabccc;border-radius:8px;max-width:100%}#review-breakdown{font-weight:600}#review-visible{font-size:12px}#review-posts:disabled{opacity:.65;cursor:progress}
+
+#ai-preview textarea{display:block;width:100%;box-sizing:border-box;min-height:90px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff;color:#243244}
+#ai-output{background:#f4f7fa;border-radius:10px;padding:14px;margin-top:12px;color:#243244;overflow-wrap:anywhere}
+#ai-output p{white-space:pre-wrap}
+#ai-preview input[type=checkbox]{width:auto;display:inline-block}
+#ai-output[hidden],#ai-rewrite-section[hidden],#ai-preview[hidden]{display:none}
