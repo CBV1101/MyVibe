@@ -7,7 +7,7 @@ function secureEqual(a,b){const x=Buffer.from(a||""),y=Buffer.from(b||"");return
 function createServer({token,analyze}){
  if(!token||token.length<24)throw new Error("MYVIBE_LOCAL_TOKEN must be at least 24 characters");
  if(typeof analyze!=="function")throw new Error("AI analyzer required");
- let lastRequests=[];
+ let lastRequests=[],inFlight=0;
  return http.createServer(async(req,res)=>{
   res.setHeader("Content-Type","application/json; charset=utf-8");
   res.setHeader("Cache-Control","no-store");
@@ -21,17 +21,21 @@ function createServer({token,analyze}){
   const now=Date.now();lastRequests=lastRequests.filter(time=>now-time<60000);
   if(lastRequests.length>=20)return send(429,{error:"Rate limit reached"});
   lastRequests.push(now);
-  let body="";
+  let chunks=[],size=0;
   try{
    for await(const chunk of req){
-    body+=chunk.toString("utf8");
-    if(Buffer.byteLength(body)>MAX_BODY)return send(413,{error:"Request too large"});
+    size+=chunk.length;
+    if(size>MAX_BODY)return send(413,{error:"Request too large"});
+    chunks.push(chunk);
    }
-   const value=JSON.parse(body);
+   let value;
+   try{value=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON"});}
+   chunks=[];
    const text=value?.text,context=value?.context??"";
    if(typeof text!=="string"||!text.trim()||text.length>3000||typeof context!=="string"||context.length>1500)return send(400,{error:"Invalid draft or context"});
-   const result=await analyze(text,context);
-   return send(200,result);
+   if(inFlight>=2)return send(429,{error:"Analysis busy; try again shortly"});
+   inFlight++;
+   try{const result=await analyze(text,context);return send(200,result);}finally{inFlight--;}
   }catch(_error){
    // Do not log private post contents or provider responses.
    return send(502,{error:"Analysis unavailable; local tone coaching is still available"});
