@@ -9,6 +9,7 @@ const {randomBytes,timingSafeEqual}=require("node:crypto");
 const {cleanHandle,isDid}=require("../extension/bluesky.js");
 const {getOwnedPosts}=require("./owned-posts.js");
 const {createUsageBudget}=require("./usage-budget.js");
+const {resolveEntitlements}=require("./entitlements.js");
 const MAX_PENDING=100,MAX_SESSIONS=100,TTL=10*60*1000,SESSION_TTL=60*60*1000;
 const LOCAL_REDIRECT_URI="http://127.0.0.1:4318/oauth/callback";
 const LOCAL_CLIENT_ID="http://localhost?redirect_uri="+encodeURIComponent(LOCAL_REDIRECT_URI)+"&scope=atproto";
@@ -25,7 +26,7 @@ const token=()=>randomBytes(32).toString("base64url");
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&x.length>0&&timingSafeEqual(x,y);}
 function cookies(req){return Object.fromEntries(String(req.headers.cookie||"").split(";").map(x=>x.trim().split("=")).filter(x=>x.length===2));}
 function path(url){return new URL(url,"http://127.0.0.1");}
-function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock})}){
+function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock}),subscriptions=null}){
  if(!oauth||typeof oauth.authorize!=="function"||typeof oauth.callback!=="function")throw new TypeError("OAuth client required");
  const pending=new Map(),sessions=new Map();
  const server=http.createServer(async(req,res)=>{
@@ -89,7 +90,9 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
   const sid=c.mv_session,connected=sid&&sessions.get(sid);
   if(req.method==="GET"&&url.pathname==="/account"){
    if(!connected)return send(200,{linked:false,publicScore:null,publicBadgeEnabled:false});
-   return send(200,{linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,aiAvailable:typeof analyze==="function",csrf:connected.csrf});
+   let entitlements;
+   try{entitlements=resolveEntitlements(subscriptions?.get(connected.did),clock());}catch{return send(503,{error:"Subscription status unavailable"});}
+   return send(200,{entitlements,linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,aiAvailable:typeof analyze==="function",csrf:connected.csrf});
   }
   if(req.method==="GET"&&url.pathname==="/account/posts"){
    if(!connected)return send(401,{error:"Authentication required"});
@@ -167,7 +170,8 @@ if(require.main===module)(async()=>{
   // session stores, TLS, account identities, vetted metadata and CSRF handling.
   const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"");
   const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
-  const {server}=createAccountServer({oauth:client,analyze});
+  const subscriptions=process.env.MYVIBE_SUBSCRIPTION_FILE?require("./subscription-store.js").openSubscriptionStore(process.env.MYVIBE_SUBSCRIPTION_FILE):null;
+  const {server}=createAccountServer({oauth:client,analyze,subscriptions});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
  }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
 })();
