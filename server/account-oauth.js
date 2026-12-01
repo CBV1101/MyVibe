@@ -33,7 +33,7 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
   res.setHeader("Cache-Control","no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Referrer-Policy","no-referrer");
-  res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'");
+  res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   const send=(code,message)=>{res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(message));};
   let url;
   try{url=path(req.url)}catch{return send(400,{error:"Invalid request"})}
@@ -57,9 +57,8 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
     const browser=token(),state=token();
     pending.set(browser,{state,created:clock()});
     let destination;
-    try{destination=await oauth.authorize(handle,{state});}catch(error){pending.delete(browser);throw error;}
-    const parsed=new URL(String(destination));
-    if(parsed.protocol!=="https:")throw new Error("OAuth authorization URL must be HTTPS");
+    let parsed;
+    try{destination=await oauth.authorize(handle,{state});parsed=new URL(String(destination));if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw Error("Unsafe authorization URL");}catch(error){pending.delete(browser);throw error;}
     // Only an AT Protocol SDK-produced URL is accepted; not a user-supplied redirect.
     res.writeHead(302,{"Location":parsed.toString(),"Set-Cookie":"mv_oauth="+browser+"; HttpOnly; SameSite=Lax; Path=/oauth; Max-Age=600"});
     return res.end();
@@ -82,7 +81,7 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
     if(previous)sessions.delete(previous);
     if(sessions.size>=MAX_SESSIONS)return send(429,{error:"Too many active sessions"});
     const sid=token();
-    sessions.set(sid,{did:session.did,linkedAt:clock(),csrf:token()});
+    sessions.set(sid,{did:session.did,linkedAt:clock(),csrf:token(),signOut:typeof session.signOut==="function"?()=>session.signOut():null});
     res.setHeader("Set-Cookie",["mv_session="+sid+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600","mv_oauth=; HttpOnly; SameSite=Lax; Path=/oauth; Max-Age=0"]);
     return send(200,{linked:true,did:session.did,notice:"Local development connection only. Public badge disabled."});
    }catch(_err){return send(400,{error:"OAuth callback could not be verified"})}
@@ -152,10 +151,11 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
    if(!connected)return send(401,{error:"Not connected"});
    // Double submit token is required, supplied by a same-origin account page later.
    if(!equal(req.headers["x-myvibe-csrf"],connected.csrf))return send(403,{error:"CSRF validation required"});
-   sessions.delete(sid);
-   try{await oauth.revoke?.(connected.did)}catch(_err){/* local session still revoked */ }
+   for(const [id,entry] of sessions)if(entry.did===connected.did)sessions.delete(id);
+   let providerRevoked=false;
+   try{if(connected.signOut){await connected.signOut();providerRevoked=true;}else if(typeof oauth.revoke==="function"){await oauth.revoke(connected.did);providerRevoked=true;}}catch(_err){/* local sessions still revoked */}
    res.setHeader("Set-Cookie","mv_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
-   return send(200,{linked:false,publicScore:null});
+   return send(200,{linked:false,publicScore:null,providerRevoked});
   }
   return send(404,{error:"Not found"});
  });
