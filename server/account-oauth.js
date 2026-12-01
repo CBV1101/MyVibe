@@ -26,7 +26,7 @@ const token=()=>randomBytes(32).toString("base64url");
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&x.length>0&&timingSafeEqual(x,y);}
 function cookies(req){return Object.fromEntries(String(req.headers.cookie||"").split(";").map(x=>x.trim().split("=")).filter(x=>x.length===2));}
 function path(url){return new URL(url,"http://127.0.0.1");}
-function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock}),subscriptions=null}){
+function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock}),subscriptions=null,enforcePro=false}){
  if(!oauth||typeof oauth.authorize!=="function"||typeof oauth.callback!=="function")throw new TypeError("OAuth client required");
  const pending=new Map(),sessions=new Map();
  const server=http.createServer(async(req,res)=>{
@@ -92,10 +92,12 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
    if(!connected)return send(200,{linked:false,publicScore:null,publicBadgeEnabled:false});
    let entitlements;
    try{entitlements=resolveEntitlements(subscriptions?.get(connected.did),clock());}catch{return send(503,{error:"Subscription status unavailable"});}
-   return send(200,{entitlements,linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,aiAvailable:typeof analyze==="function",csrf:connected.csrf});
+   return send(200,{entitlements,enforcePro,linked:true,did:connected.did,linkedAt:connected.linkedAt,publicScore:null,publicBadgeEnabled:false,aiAvailable:typeof analyze==="function",csrf:connected.csrf});
   }
   if(req.method==="GET"&&url.pathname==="/account/posts"){
    if(!connected)return send(401,{error:"Authentication required"});
+   const canReview=()=>!enforcePro||resolveEntitlements(subscriptions?.get(connected.did),clock()).archiveDetails;
+   try{if(!canReview())return send(403,{error:"Pro archive review required"});}catch{return send(503,{error:"Subscription status unavailable"});}
    // A website must not be able to query the owner's session via localhost.
    const site=req.headers["sec-fetch-site"],origin=req.headers.origin;
    if(site&&site!=="same-origin"&&site!=="none")return send(403,{error:"Cross-site request denied"});
@@ -114,6 +116,7 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
        result.posts.length>300||result.posts.some(p=>p.authorDid!==connected.did||typeof p.text!=="string"||p.text.length>4000||!p.text.trim()||typeof p.uri!=="string"||!p.uri.startsWith("at://"+connected.did+"/app.bsky.feed.post/")))
       throw new Error("Post source attribution mismatch");
     if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
+    if(!canReview())return send(403,{error:"Pro archive review required"});
     return send(200,{source:"bluesky_public_appview",did:connected.did,posts:result.posts,complete:false,warning:"This feed is incomplete and scores are private heuristic estimates.",hasMore:Boolean(result.hasMore),verifiedAccountSession:true,publicScore:null,publicBadgeEnabled:false});
    }catch(_error){return send(502,{error:"Could not retrieve account posts"})}
   }
@@ -171,7 +174,7 @@ if(require.main===module)(async()=>{
   const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"");
   const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
   const subscriptions=process.env.MYVIBE_SUBSCRIPTION_FILE?require("./subscription-store.js").openSubscriptionStore(process.env.MYVIBE_SUBSCRIPTION_FILE):null;
-  const {server}=createAccountServer({oauth:client,analyze,subscriptions});
+  const {server}=createAccountServer({oauth:client,analyze,subscriptions,enforcePro:process.env.MYVIBE_ENFORCE_PRO==="1"});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
  }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
 })();
