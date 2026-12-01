@@ -91,9 +91,11 @@
    $("connected-section").hidden=!account.linked;
    $("status").textContent=account.linked?"Bluesky linked locally":"No connected account";
    $("did").textContent=account.linked?"Authenticated DID: "+account.did:"Connect using the official OAuth flow when your client metadata is configured.";
+   $("plan-status").textContent=account.linked?"Development plan: "+(account.entitlements?.plan==="pro"?"Pro":"Free")+". Beta features remain available during testing.":"";
    $("score-policy").textContent="Public MyVibes score and badge: unavailable; this login does not grant publication consent.";
   }catch(error){
    clearReview();clearAI();csrf=null;ownerDid=null;
+   $("plan-status").textContent="";
    $("status").textContent="Cannot connect to the local account service.";
    $("connect-section").hidden=true;$("connected-section").hidden=true;
   }
