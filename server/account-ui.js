@@ -1,7 +1,34 @@
 (() => {
  "use strict";
  const $=id=>document.getElementById(id);
- let csrf=null,reviewSerial=0,report=null,ownerDid=null;
+ let csrf=null,reviewSerial=0,report=null,ownerDid=null,aiSerial=0;
+ function clearAI(){
+  aiSerial++;
+  $("ai-form").reset();
+  $("ai-output").textContent="";
+  $("ai-status").textContent="";
+  $("ai-submit").disabled=false;
+ }
+ $("ai-clear").addEventListener("click",clearAI);
+ $("ai-form").addEventListener("input",()=>{aiSerial++;$("ai-output").textContent="";$("ai-status").textContent="";$("ai-submit").disabled=false;});
+ $("ai-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!csrf||!$("ai-consent").checked)return;
+  const serial=++aiSerial,session=csrf;
+  $("ai-consent").checked=false;
+  $("ai-submit").disabled=true;
+  $("ai-output").textContent="";
+  $("ai-status").textContent="Analyzing…";
+  try{
+   const response=await fetch("/account/analyze",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-myvibe-csrf":session},body:JSON.stringify({text:$("ai-draft").value,context:$("ai-context").value,consent:true})});
+   if(!response.ok)throw Error(response.status===429?"Usage limit reached.":"Analysis unavailable.");
+   const data=await response.json();
+   if(serial!==aiSerial||csrf!==session)return;
+   $("ai-output").textContent=JSON.stringify(data.analysis,null,2);
+   $("ai-status").textContent="Advisory only. Remaining development requests: "+data.remaining;
+  }catch(error){if(serial===aiSerial)$("ai-status").textContent=error.message;}
+  finally{if(serial===aiSerial)$("ai-submit").disabled=false;}
+ });
  function clearReview(){
   reviewSerial++;
   report=null;
@@ -37,14 +64,16 @@
    if(!response.ok)throw new Error("Account endpoint unavailable");
    const account=await response.json();
    if(!account.linked||account.did!==ownerDid){clearReview();ownerDid=account.linked?account.did:null;}
+   if(csrf!==account.csrf||!account.linked)clearAI();
    csrf=account.linked?account.csrf:null;
+   $("ai-preview").hidden=!account.linked||!account.aiAvailable;
    $("connect-section").hidden=!!account.linked;
    $("connected-section").hidden=!account.linked;
    $("status").textContent=account.linked?"Bluesky linked locally":"No connected account";
    $("did").textContent=account.linked?"Authenticated DID: "+account.did:"Connect using the official OAuth flow when your client metadata is configured.";
    $("score-policy").textContent="Public MyVibes score and badge: unavailable; this login does not grant publication consent.";
   }catch(error){
-   clearReview();csrf=null;ownerDid=null;
+   clearReview();clearAI();csrf=null;ownerDid=null;
    $("status").textContent="Cannot connect to the local account service.";
    $("connect-section").hidden=true;$("connected-section").hidden=true;
   }
@@ -82,7 +111,7 @@
   try{
    const response=await fetch("/disconnect",{method:"POST",credentials:"same-origin",headers:{"x-myvibe-csrf":csrf}});
    if(!response.ok)throw new Error("Disconnect failed");
-   csrf=null;clearReview();$("disconnect-status").textContent="Local account disconnected.";await status();
+   csrf=null;clearAI();clearReview();$("disconnect-status").textContent="Local account disconnected.";await status();
   }catch(error){$("disconnect-status").textContent="Could not disconnect. Try again.";}
   finally{$("disconnect").disabled=false;}
  });
