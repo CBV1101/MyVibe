@@ -74,6 +74,20 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   const stored=await dashboard.evaluate(()=>chrome.storage.local.get(null));
   assert.equal(JSON.stringify(stored).includes("You are dumb."),false);
   assert.equal(await dashboard.locator("#ai-settings").isVisible(),false);
+  // Seed synthetic records only, then exercise the actual data deletion UI.
+  const keys=["myvibeHistory","aiEnabled","aiToken","sharingPreference","myvibeCoachSettings","myvibeRememberedAccount","myvibeSavedTrends"];
+  await dashboard.evaluate(keys=>chrome.storage.local.set(Object.fromEntries(keys.map(key=>[key,"synthetic-erasure-canary"]))),keys);
+  const dataPage=await context.newPage();
+  await dataPage.goto("chrome-extension://"+extensionId+"/data.html");
+  dataPage.once("dialog",dialog=>dialog.dismiss());
+  await dataPage.locator("#delete").click();
+  assert.equal(await dashboard.evaluate(()=>chrome.storage.local.get("aiToken").then(d=>d.aiToken)),"synthetic-erasure-canary");
+  dataPage.once("dialog",dialog=>dialog.accept());
+  await dataPage.locator("#delete").click();
+  await dataPage.waitForFunction(()=>document.querySelector("#delete-status").textContent.includes("deleted."));
+  const remaining=await dashboard.evaluate(keys=>chrome.storage.local.get(keys),keys);
+  assert.deepEqual(remaining,{});
+  await dataPage.close();
   await dashboard.close();
   await page.goto("https://example.invalid/myvibe-test");
   await page.locator("#draft").fill("You are dumb.");
