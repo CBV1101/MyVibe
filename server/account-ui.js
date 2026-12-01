@@ -2,29 +2,49 @@
  "use strict";
  const $=id=>document.getElementById(id);
  let csrf=null,reviewSerial=0,report=null,ownerDid=null,aiSerial=0;
+ function clearAIOutput(){
+  $("ai-output").hidden=true;
+  $("ai-rewrite-section").hidden=true;
+  for(const id of ["ai-interpretation","ai-reason","ai-confidence","ai-rewrite"])$(id).textContent="";
+ }
+ $("ai-use-rewrite").addEventListener("click",()=>{
+  if($("ai-rewrite-section").hidden)return;
+  $("ai-draft").value=$("ai-rewrite").textContent;
+  $("ai-draft").dispatchEvent(new Event("input",{bubbles:true}));
+  $("ai-draft").focus();
+ });
  function clearAI(){
   aiSerial++;
   $("ai-form").reset();
-  $("ai-output").textContent="";
+  clearAIOutput();
   $("ai-status").textContent="";
   $("ai-submit").disabled=false;
  }
  $("ai-clear").addEventListener("click",clearAI);
- $("ai-form").addEventListener("input",()=>{aiSerial++;$("ai-output").textContent="";$("ai-status").textContent="";$("ai-submit").disabled=false;});
+ $("ai-form").addEventListener("input",event=>{if(event.target===$("ai-consent"))return;aiSerial++;$("ai-consent").checked=false;clearAIOutput();$("ai-status").textContent="";$("ai-submit").disabled=false;});
  $("ai-form").addEventListener("submit",async event=>{
   event.preventDefault();
   if(!csrf||!$("ai-consent").checked)return;
   const serial=++aiSerial,session=csrf;
   $("ai-consent").checked=false;
   $("ai-submit").disabled=true;
-  $("ai-output").textContent="";
+  clearAIOutput();
   $("ai-status").textContent="Analyzing…";
   try{
    const response=await fetch("/account/analyze",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","x-myvibe-csrf":session},body:JSON.stringify({text:$("ai-draft").value,context:$("ai-context").value,consent:true})});
    if(!response.ok)throw Error(response.status===429?"Usage limit reached.":"Analysis unavailable.");
    const data=await response.json();
    if(serial!==aiSerial||csrf!==session)return;
-   $("ai-output").textContent=JSON.stringify(data.analysis,null,2);
+   const result=data.analysis;
+   if(!result||typeof result.interpretation!=="string"||typeof result.reason!=="string")throw Error("Invalid analysis.");
+   $("ai-interpretation").textContent=result.interpretation;
+   $("ai-reason").textContent=result.reason;
+   $("ai-confidence").textContent=result.confidence==="low"||result.label==="uncertain"?"Context is uncertain; this is only one possible reading.":"This is a possible reading, not a judgment of your intentions.";
+   if(typeof result.rewrite==="string"&&result.rewrite.trim()&&result.rewrite.length<=2000&&result.confidence!=="low"&&result.label!=="uncertain"){
+    $("ai-rewrite").textContent=result.rewrite;
+    $("ai-rewrite-section").hidden=false;
+   }
+   $("ai-output").hidden=false;
    $("ai-status").textContent="Advisory only. Remaining development requests: "+data.remaining;
   }catch(error){if(serial===aiSerial)$("ai-status").textContent=error.message;}
   finally{if(serial===aiSerial)$("ai-submit").disabled=false;}
