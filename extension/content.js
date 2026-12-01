@@ -69,7 +69,7 @@
   clearReview();draw();return true;
  }
  let debounce;
- function hideCoach(){clearTimeout(debounce);active=null;clearReview();panel.style.display="none";}
+ function hideCoach(){clearTimeout(debounce);active=null;clearReview();el("[data-context-value]").value="";el("[data-ai-result]").textContent="";panel.style.display="none";}
  function positionCoach(){
   if(!usableEditor(active)){hideCoach();return;}
   const rect=active.getBoundingClientRect();
@@ -108,7 +108,7 @@
   draw();
  },true);
  document.addEventListener("input",event=>{
-  if(!coachEnabled||!isEditor(event.target))return;
+  if(!coachEnabled||!isEditor(event.target)){if(active&&!usableEditor(active))hideCoach();return;}
   if(active!==event.target){active=event.target;el("[data-context-value]").value="";}
   clearReview();clearTimeout(debounce);debounce=setTimeout(draw,220);
  },true);
