@@ -186,7 +186,9 @@ if(require.main===module)(async()=>{
   const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"",stores);
   const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
   const subscriptions=process.env.MYVIBE_SUBSCRIPTION_FILE?require("./subscription-store.js").openSubscriptionStore(process.env.MYVIBE_SUBSCRIPTION_FILE):null;
-  const {server}=createAccountServer({oauth:client,analyze,subscriptions,enforcePro:process.env.MYVIBE_ENFORCE_PRO==="1"});
+  const ledger=process.env.MYVIBE_USAGE_FILE?require("./usage-ledger.js").openUsageLedger(process.env.MYVIBE_USAGE_FILE):null;
+  const budget=createUsageBudget({ledger});
+  const {server}=createAccountServer({oauth:client,analyze,subscriptions,budget,enforcePro:process.env.MYVIBE_ENFORCE_PRO==="1"});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
  }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
 })();
