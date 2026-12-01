@@ -24,7 +24,8 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   const requests=[];
   await context.route("**/*",route=>{
    const url=route.request().url();
-   requests.push(url);
+   if(url.startsWith("https:")||url.startsWith("http:"))requests.push(url);
+   else return route.continue();
    if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><div id="rich" contenteditable="true" role="textbox"></div></body></html>'});
    return route.abort();
   });
@@ -49,6 +50,31 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
    await page.locator("#rich").fill("I disagree with your argument.");
    await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
   }
+  // Discover the unpacked extension ID from Chromium itself (no mocked APIs).
+  const manager=await context.newPage();
+  await manager.goto("chrome://extensions/");
+  const item=manager.locator("extensions-item").filter({hasText:"MyVibe"});
+  await item.waitFor({state:"visible",timeout:10000});
+  const extensionId=await item.getAttribute("id");
+  assert.match(extensionId,/^[a-p]{32}$/);
+  await manager.close();
+  const dashboard=await context.newPage();
+  await dashboard.goto("chrome-extension://"+extensionId+"/popup.html?dashboard=1");
+  await dashboard.locator("#coach-enabled").uncheck();
+  await dashboard.waitForFunction(()=>document.querySelector("#coach-status").textContent==="Settings saved locally.");
+  await page.goto("https://bsky.app/myvibe-test");
+  await page.locator("#draft").fill("You are dumb.");
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);
+  await dashboard.reload();
+  assert.equal(await dashboard.locator("#coach-enabled").isChecked(),false);
+  await dashboard.locator("#coach-enabled").check();
+  await dashboard.waitForFunction(()=>document.querySelector("#coach-status").textContent==="Settings saved locally.");
+  await page.locator("#myvibe-tone-panel").waitFor({state:"visible"});
+  const stored=await dashboard.evaluate(()=>chrome.storage.local.get(null));
+  assert.equal(JSON.stringify(stored).includes("You are dumb."),false);
+  assert.equal(await dashboard.locator("#ai-settings").isVisible(),false);
+  await dashboard.close();
   await page.goto("https://example.invalid/myvibe-test");
   await page.locator("#draft").fill("You are dumb.");
   await page.waitForTimeout(500);
