@@ -26,8 +26,10 @@ const token=()=>randomBytes(32).toString("base64url");
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&x.length>0&&timingSafeEqual(x,y);}
 function cookies(req){return Object.fromEntries(String(req.headers.cookie||"").split(";").map(x=>x.trim().split("=")).filter(x=>x.length===2));}
 function path(url){return new URL(url,"http://127.0.0.1");}
-function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock}),subscriptions=null,enforcePro=false}){
+function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,analyze=null,budget=createUsageBudget({clock}),subscriptions=null,enforcePro=false,maxAIConcurrent=4}){
  if(!oauth||typeof oauth.authorize!=="function"||typeof oauth.callback!=="function")throw new TypeError("OAuth client required");
+ if(!Number.isSafeInteger(maxAIConcurrent)||maxAIConcurrent<1)throw TypeError("Invalid AI concurrency limit");
+ let activeAI=0;
  const pending=new Map(),sessions=new Map();
  const server=http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
@@ -133,14 +135,17 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
    }catch{return send(400,{error:"Invalid JSON"});}
    if(value?.consent!==true||typeof value.text!=="string"||!value.text.trim()||value.text.length>3000||typeof (value.context??"")!=="string"||(value.context??"").length>1500)return send(400,{error:"Explicit consent and valid draft required"});
    if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
-   const reservation=budget.reserve(connected.did);
+   if(activeAI>=maxAIConcurrent)return send(429,{error:"AI service busy"});
+   let reservation;
+   try{reservation=budget.reserve(connected.did);}catch{return send(503,{error:"AI usage accounting unavailable"});}
    if(!reservation.allowed)return send(429,{error:"AI usage limit reached"});
+   activeAI++;
    try{
     const result=await analyze(value.text,value.context??"");
     if(sessions.get(sid)!==connected||clock()-connected.linkedAt>=SESSION_TTL)return send(401,{error:"Session ended"});
     return send(200,{analysis:result,remaining:reservation.remaining});
    }catch{return send(502,{error:"Analysis unavailable"});}
-   finally{reservation.release();}
+   finally{activeAI--;reservation.release();}
   }
   if(req.method==="POST"&&url.pathname==="/disconnect"){
    // Require no cross-origin browser requests and enforce Fetch Metadata when supplied.
