@@ -3,6 +3,7 @@ const {POLICY,schema,validateResult}=require("./policy.js");
 function extractText(payload){
  const chunks=[];
  for(const item of payload?.output||[])for(const part of item.content||[])if(part.type==="output_text"&&typeof part.text==="string")chunks.push(part.text);
+ if(chunks.join("\n").length>16000)throw new Error("AI output too large");
  if(!chunks.length)throw new Error("No textual AI response");
  return chunks.join("\n");
 }
@@ -23,7 +24,8 @@ function makeClient({apiKey,model,fetcher=globalThis.fetch}){
    });
    if(!response.ok)throw new Error("AI provider returned "+response.status);
    const data=await response.json();
-   if(data.status==="incomplete")throw new Error("Incomplete AI response");
+   if(data.status&&data.status!=="completed")throw new Error("Unsuccessful AI response");
+   if((data.output||[]).some(item=>(item.content||[]).some(part=>part.type==="refusal")))throw new Error("AI declined analysis");
    return validateResult(JSON.parse(extractText(data)));
   }finally{clearTimeout(timeout)}
  };
