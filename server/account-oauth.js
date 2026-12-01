@@ -162,20 +162,27 @@ function createAccountServer({oauth,clock=Date.now,fetchPosts=getOwnedPosts,anal
  return {server,pending,sessions};
 }
 function createStore(){const m=new Map();return {set:async(k,v)=>{m.set(k,v)},get:async k=>m.get(k),del:async k=>{m.delete(k)}};}
-async function makeOAuthClient(clientId){
+function configureOAuthStores(env){
+ const file=env.MYVIBE_OAUTH_SESSION_FILE,key=env.MYVIBE_OAUTH_SESSION_KEY;
+ if(!file&&!key)return {};
+ if(!file||typeof key!=="string"||!/^[a-fA-F0-9]{64}$/.test(key))throw Error("OAuth persistence requires a session file and 64 hex character key");
+ return {sessionStore:require("./encrypted-store.js").openEncryptedStore(file,Buffer.from(key,"hex"))};
+}
+async function makeOAuthClient(clientId,{stateStore=createStore(),sessionStore=createStore()}={}){
  const resolved=resolveClientId(clientId);
  const {NodeOAuthClient}=await import("@atproto/oauth-client-node");
- return NodeOAuthClient.fromClientId({clientId:resolved,stateStore:createStore(),sessionStore:createStore()});
+ return NodeOAuthClient.fromClientId({clientId:resolved,stateStore,sessionStore});
 }
 if(require.main===module)(async()=>{
  try{
   // This service MUST NOT be Internet exposed. Production needs persistent encrypted
   // session stores, TLS, account identities, vetted metadata and CSRF handling.
-  const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"");
+  const stores=configureOAuthStores(process.env);
+  const client=await makeOAuthClient(process.env.MYVIBE_ATPROTO_CLIENT_ID||"",stores);
   const analyze=process.env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:process.env.OPENAI_API_KEY,model:process.env.MYVIBE_MODEL}):null;
   const subscriptions=process.env.MYVIBE_SUBSCRIPTION_FILE?require("./subscription-store.js").openSubscriptionStore(process.env.MYVIBE_SUBSCRIPTION_FILE):null;
   const {server}=createAccountServer({oauth:client,analyze,subscriptions,enforcePro:process.env.MYVIBE_ENFORCE_PRO==="1"});
   server.listen(4318,"127.0.0.1",()=>process.stdout.write("MyVibe OAuth development server on 127.0.0.1:4318\n"));
  }catch(e){process.stderr.write("OAuth setup failed: "+e.message+"\n");process.exitCode=1}
 })();
-module.exports={createAccountServer,makeOAuthClient,createStore,equal,resolveClientId,LOCAL_CLIENT_ID,LOCAL_REDIRECT_URI};
+module.exports={configureOAuthStores,createAccountServer,makeOAuthClient,createStore,equal,resolveClientId,LOCAL_CLIENT_ID,LOCAL_REDIRECT_URI};
