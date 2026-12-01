@@ -91,7 +91,9 @@
    $("connected-section").hidden=!account.linked;
    $("status").textContent=account.linked?"Bluesky linked locally":"No connected account";
    $("did").textContent=account.linked?"Authenticated DID: "+account.did:"Connect using the official OAuth flow when your client metadata is configured.";
-   $("plan-status").textContent=account.linked?"Development plan: "+(account.entitlements?.plan==="pro"?"Pro":"Free")+". Beta features remain available during testing.":"";
+   $("plan-status").textContent=account.linked?"Development plan: "+(account.entitlements?.plan==="pro"?"Pro":"Free")+(account.enforcePro?". Detailed account archive review requires Pro.":". Beta features remain available during testing."):"";
+   $("review-posts").hidden=!!account.enforcePro&&!account.entitlements?.archiveDetails;
+   if($("review-posts").hidden){clearReview();$("review-status").textContent="Detailed archive review requires Pro. Basic local coaching and private scoring remain free.";}
    $("score-policy").textContent="Public MyVibes score and badge: unavailable; this login does not grant publication consent.";
   }catch(error){
    clearReview();clearAI();csrf=null;ownerDid=null;
@@ -110,7 +112,7 @@
   try{
    const requestCsrf=csrf,requestDid=ownerDid;
    const response=await fetch("/account/posts",{credentials:"same-origin",cache:"no-store",headers:{"x-myvibe-csrf":requestCsrf}});
-   if(!response.ok)throw new Error(response.status===429?"Please retry in 15 seconds.":"Post analysis unavailable.");
+   if(!response.ok)throw new Error(response.status===429?"Please retry in 15 seconds.":response.status===403?"Detailed archive review requires an active Pro plan.":"Post analysis unavailable.");
    const data=await response.json();
    if(serial!==reviewSerial||!csrf||csrf!==requestCsrf||ownerDid!==requestDid)return;
    const records=MyVibeOwnerReview.validatePayload(data,requestDid);
