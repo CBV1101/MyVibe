@@ -26,7 +26,7 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
    const url=route.request().url();
    if(url.startsWith("https:")||url.startsWith("http:"))requests.push(url);
    else return route.continue();
-   if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><div id="rich" contenteditable="true" role="textbox"></div></body></html>'});
+   if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><textarea id="private" aria-label="Direct message"></textarea><textarea id="search" placeholder="Search"></textarea><div id="rich" contenteditable="true" role="textbox"></div></body></html>'});
    return route.abort();
   });
   const page=await context.newPage();
@@ -89,6 +89,16 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   assert.deepEqual(remaining,{});
   await dataPage.close();
   await dashboard.close();
+  await page.goto("https://bsky.app/myvibe-test");
+  for(const field of ["#private","#search"]){
+   await page.locator(field).fill("You are dumb.");
+   await page.waitForTimeout(500);
+   assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);
+  }
+  await page.evaluate(()=>history.pushState(null,"","/messages"));
+  await page.locator("#draft").fill("You are dumb.");
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);
   await page.goto("https://example.invalid/myvibe-test");
   await page.locator("#draft").fill("You are dumb.");
   await page.waitForTimeout(500);
