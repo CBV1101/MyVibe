@@ -19,6 +19,12 @@
   if(node.matches('input,[contenteditable="false"]'))return false;
   if(node.closest('[aria-hidden="true"],[inert]')||node.disabled||node.readOnly||node.getAttribute("aria-readonly")==="true")return false;
   if(node.closest('[role="search"],[role="navigation"],header,nav,[data-myvibe-ignore]'))return false;
+  // Fail closed on known private-message routes and explicitly labeled private fields.
+  if(/(?:^|\/)(?:messages?|messaging|inbox|chat|direct)(?:\/|$)/i.test(location.pathname))return false;
+  const privateLabel=/\b(?:direct message|private message|send (?:a )?message|chat message|search|password|verification code)\b/i;
+  for(let field=node;field&&field!==document.body;field=field.parentElement){
+   if(privateLabel.test([field.getAttribute("aria-label"),field.getAttribute("placeholder"),field.getAttribute("data-placeholder")].filter(Boolean).join(" ")))return false;
+  }
   if(node.closest('form')?.querySelector('input[type="password"]'))return false;
   if(node.matches("textarea")&&node.type==="search")return false;
   if(node.matches("textarea"))return true;
