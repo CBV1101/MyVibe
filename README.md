@@ -5,36 +5,24 @@ A privacy-first browser extension for constructive online conversations.
 ## Guiding principle
 **Criticism and disagreement never lower the score merely because they are critical or negative.** Criticize ideas, policies, behavior or arguments freely. MyVibe is **neutral by default**, distinguishes constructive disagreement from dismissive phrasing, and focuses on **personal attacks**. Name-calling, insults about appearance, and identity-targeted hostility (race, sex, gender, sexuality, religion, disability, etc.) receive more severe penalties. Even when criticism is harsh, criticism itself is not a personal attack. Scoring may still be inaccurate, particularly with sarcasm and quotations.
 
-## Current beta prototype (v0.8)
-- Chrome/Edge Manifest V3 extension for X, Reddit, Threads and Bluesky.
-- Inline tone coach for textarea and contenteditable text boxes.
-- Local **rule-based** detection of a small set of insults, identity-directed hostility, dismissive phrasing and potentially passive-aggressive expressions; **AI is available only through an explicitly configured local companion and a user click**. Passive-aggressive detection is particularly context-dependent and advisory only.
-- Optional suggested rewrites for a few patterns, preserving author choice.
-- Draft score from 0–100 with a **neutral baseline of 50**. Meaningful encouragement, congratulations, gratitude, empathy, kindness and specific compliments increase the score; personal attacks reduce it. Unambiguous dismissive phrasing can carry a small penalty, and ambiguous phrases have no numerical penalty. All weights remain provisional. **Scores are heuristic, not assessments of character.**
-- Explicitly opt-in to storing a sample via **Add to my vibe history**.
-- Private popup demo starts at 50, then uses an 8% rolling update for each manually saved draft under the v0.5 scoring schema. Older scores from incompatible versions are excluded. This is not an account reputation or verified-post score. It is not yet a comprehensive or representative account score.
-- No post text sent to servers or stored. Only score, categories, hostname and timestamp saved locally.
-- Public sharing unavailable until proper accounts, consent and protections are built.
+## Current standalone beta
 
-## Beta interaction and privacy controls\n- Escape or the coach close button pauses coaching for the current page session; the popup controls global and individual-platform opt-outs.\n- The coach follows supported editors as the viewport changes and hides while an editor is offscreen. It does not publish or automatically save drafts.\n- Optional AI analysis is a separate explicit action and can be disabled at any time. Consent changes cancel pending AI requests.\n- Local history samples do not include draft text; exports that can contain raw archive text require explicit opt-in.\n- Onboarding is available from **Getting started · Beta guide** in the extension popup.\n\n## Private data portability\nFrom **My data and score evidence**, export your local scoring metadata and later restore it from the same JSON format. Restore validates every sample against the current evidence schema, strips unknown fields (including accidental message text), deduplicates entries, and retains at most 500 samples. It never imports AI tokens, public identity claims, or sharing preferences. Keep backups private; the scoring metadata can still reveal when and where you wrote messages.\n\n## Install locally
-1. Clone this repository.
-2. Go to `chrome://extensions` (or `edge://extensions`).
-3. Enable Developer mode.
-4. Select **Load unpacked**, then choose the `extension` directory.
-5. Visit one of the supported sites and type into a post/reply composer.
-6. Use the tone coach, and explicitly save samples if you want a private score.
+- Local rule-based writing coach for supported public composers on X, Reddit, Threads and Bluesky. Live compatibility remains to be validated.
+- Optional local rewrites; nothing is automatically published or rewritten.
+- Private overall score estimate from a limited public Bluesky feed, with neutral baseline 50, accessible gauge and optional locally saved aggregate trends. This is not verified reputation or proof of account ownership.
+- Local archive analysis and explanations, with explicit import and export. Raw archive exports can contain original text.
+- Global and per-platform coaching controls, local data deletion and conservative private-message exclusions.
+- No hosted AI, authenticated public badges, billing or automatic draft collection in the standalone package.
 
-## Tests
-Requires Node.js 20+. Run `npm test`. CI uses GitHub Actions.
+### Install the beta candidate
 
-## Planned next
-1. Context-aware AI moderation that distinguishes personal abuse from critical arguments, quotation and counterspeech.
-2. Meaning-preserving AI suggestions, without automatically changing what someone writes.
-3. Reliable post-submission tracking, per-site controls, privacy choices and score methodology.
-4. Calibrated, explainable scores, anti-gaming and error review.
-5. Consent-based public profiles, data export and deletion.
+Follow [the beta installation and acceptance guide](BETA-TESTING.md). Use a successful main-branch Beta package artifact rather than loading the development source. The standalone package excludes the local AI companion integration and development account controls.
 
-This first build is a functional prototype, not a production-ready AI moderation system.
+### Development and tests
+
+Requires Node.js 20+. Run `npm ci`, `npm test`, `npx playwright install chromium`, and `npm run test:browser`. Build the standalone candidate with `npm run package:beta` (Python 3 required). Automated browser fixtures do not establish live website compatibility.
+
+The remaining sections describe the scoring philosophy and historical development prototypes. Features described there may be developer-only, superseded or absent from the standalone package.
 
 ## Interpretation policy
 
