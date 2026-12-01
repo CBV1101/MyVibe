@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path");
 const root=path.resolve(__dirname,".."),src=path.join(root,"extension"),out=path.join(root,"dist","beta");
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 // Explicit distribution inventory: new development files are never shipped by default.
-const files=["manifest.json","popup.html","popup.css","popup.js","insights.html","insights.css","insights.js","data.html","data.css","data.js","welcome.html","tone.js","review.js","evidence.js","history.js","gauge.js","sharing.js","archive.js","bluesky.js","account-proof.js","snapshots.js","trend-chart.js","trace.js","trends.js","backup.js","icon.png"];
+const files=["manifest.json","popup.html","popup.css","popup.js","insights.html","insights.css","insights.js","data.html","data.css","data.js","welcome.html","content.js","tone.js","review.js","evidence.js","history.js","gauge.js","sharing.js","archive.js","bluesky.js","account-proof.js","snapshots.js","trend-chart.js","trace.js","trends.js","backup.js","icon.png"];
 for(const name of files){
  const source=path.join(src,name);
  if(name==="icon.png"&&!fs.existsSync(source))continue;
