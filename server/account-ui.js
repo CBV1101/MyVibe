@@ -1,7 +1,7 @@
 (() => {
  "use strict";
  const $=id=>document.getElementById(id);
- let csrf=null,reviewSerial=0,report=null,ownerDid=null,aiSerial=0;
+ let csrf=null,reviewSerial=0,report=null,ownerDid=null,aiSerial=0,statusSerial=0;
  function clearAIOutput(){
   $("ai-output").hidden=true;
   $("ai-rewrite-section").hidden=true;
@@ -79,12 +79,14 @@
  }
  $("review-filter").addEventListener("change",renderTimeline);
  async function status(){
+  const serial=++statusSerial;
   try{
    const response=await fetch("/account",{credentials:"same-origin",cache:"no-store"});
    if(!response.ok)throw new Error("Account endpoint unavailable");
    const account=await response.json();
-   if(!account.linked||account.did!==ownerDid){clearReview();ownerDid=account.linked?account.did:null;}
-   if(csrf!==account.csrf||!account.linked)clearAI();
+   if(serial!==statusSerial)return;
+   if(!account.linked||account.did!==ownerDid||csrf!==account.csrf){clearReview();ownerDid=account.linked?account.did:null;}
+   if(csrf!==account.csrf||!account.linked||!account.aiAvailable)clearAI();
    csrf=account.linked?account.csrf:null;
    $("ai-preview").hidden=!account.linked||!account.aiAvailable;
    $("connect-section").hidden=!!account.linked;
@@ -96,6 +98,7 @@
    if($("review-posts").hidden){clearReview();$("review-status").textContent="Detailed archive review requires Pro. Basic local coaching and private scoring remain free.";}
    $("score-policy").textContent="Public MyVibes score and badge: unavailable; this login does not grant publication consent.";
   }catch(error){
+   if(serial!==statusSerial)return;
    clearReview();clearAI();csrf=null;ownerDid=null;
    $("plan-status").textContent="";
    $("status").textContent="Cannot connect to the local account service.";
@@ -126,18 +129,23 @@
 
    $("review-status").textContent="Private local review completed. Nothing was published or saved.";
   }catch(error){if(serial===reviewSerial)$("review-status").textContent=error.message;}
-  finally{button.disabled=false;}
+  finally{if(serial===reviewSerial)button.disabled=false;}
  });
  $("clear-review").addEventListener("click",clearReview);
  $("disconnect").addEventListener("click",async()=>{
   if(!csrf)return;
   $("disconnect").disabled=true;
+  statusSerial++;
   try{
    const response=await fetch("/disconnect",{method:"POST",credentials:"same-origin",headers:{"x-myvibe-csrf":csrf}});
    if(!response.ok)throw new Error("Disconnect failed");
-   csrf=null;clearAI();clearReview();$("disconnect-status").textContent="Local account disconnected.";await status();
+   const result=await response.json();
+   statusSerial++;csrf=null;clearAI();clearReview();await status();
+   $("status").textContent=result.providerRevoked?"Local account disconnected; provider revocation reported successful.":"Local account disconnected. Provider revocation not confirmed; review connected apps in Bluesky.";
   }catch(error){$("disconnect-status").textContent="Could not disconnect. Try again.";}
   finally{$("disconnect").disabled=false;}
  });
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("disconnect").disabled)status();});
+ setInterval(()=>{if(!document.hidden&&!$("disconnect").disabled)status();},30000);
  status();
 })();
