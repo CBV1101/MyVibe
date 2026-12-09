@@ -10,7 +10,7 @@ function harness(settings={}){
  const defaults={aiEnabled:true,aiToken:"secret",myvibeCoachSettings:{enabled:true,disabledSites:[]},...settings};
  const chrome={
   runtime:{id:"extension-id",onMessage:{addListener:fn=>listener=fn}},
-  storage:{local:{get:(_defaults,cb)=>cb(defaults)},onChanged:{
+  storage:{local:{get:(_defaults,cb)=>cb?cb(defaults):Promise.resolve(defaults)},onChanged:{
    addListener:fn=>changes.push(fn),removeListener:fn=>changes=changes.filter(x=>x!==fn)
   }}
  };
@@ -29,7 +29,7 @@ test("AI is blocked when globally disabled or excluded on this site",async()=>{
 });
 test("changing AI consent during request prevents returning its result",async()=>{
  const h=harness(),response=h.send();
- await Promise.resolve();
+ await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.fetchCalls,1);
  h.change({aiEnabled:{newValue:false}});
  h.respond();
@@ -38,7 +38,7 @@ test("changing AI consent during request prevents returning its result",async()=
 });
 test("successful AI request removes consent listener",async()=>{
  const h=harness(),response=h.send();
- await Promise.resolve();
+ await new Promise(resolve=>setImmediate(resolve));
  h.respond();
  assert.equal((await response).result.score,50);
  assert.equal(h.listeners,0);
