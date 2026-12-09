@@ -8,3 +8,6 @@
 #ai-output p{white-space:pre-wrap}
 #ai-preview input[type=checkbox]{width:auto;display:inline-block}
 #ai-output[hidden],#ai-rewrite-section[hidden],#ai-preview[hidden]{display:none}
+
+/* Author display rules must never override privacy and permission hiding. */
+[hidden]{display:none!important}
