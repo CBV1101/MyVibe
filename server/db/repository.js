@@ -20,6 +20,11 @@ function createRepository(db){
    return result.rows[0]||null;
   },
   async disconnect(account){await db.query("DELETE FROM mv_sessions WHERE account_id=$1",[account]);},
+  async entitlement(account){
+   const result=await db.query("SELECT plan,status,expires_at FROM mv_entitlements WHERE account_id=$1",[account]);
+   const row=result.rows[0];
+   return require("../entitlements.js").resolveEntitlements(row?{plan:row.plan,status:row.status,expiresAt:new Date(row.expires_at).getTime()}:null);
+  },
   async consume(account,limit){
    if(!Number.isSafeInteger(limit)||limit<1||limit>1000000)throw TypeError("Invalid limit");
    const result=await db.query("SELECT mv_consume_usage($1,(now() AT TIME ZONE 'UTC')::date,$2) AS used",[account,limit]);
