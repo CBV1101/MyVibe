@@ -16,7 +16,9 @@
         "https://twitter.com/*",
         "https://www.reddit.com/*",
         "https://www.threads.net/*",
-        "https://bsky.app/*"
+        "https://bsky.app/*",
+        "https://www.facebook.com/*",
+        "https://www.instagram.com/*"
       ],
       "js": [
         "tone.js",
