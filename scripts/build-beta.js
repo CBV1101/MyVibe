@@ -12,11 +12,11 @@ for(const name of files){
 }
 function edit(name,fn){const file=path.join(out,name);fs.writeFileSync(file,fn(fs.readFileSync(file,"utf8")));}
 edit("manifest.json",raw=>{const m=JSON.parse(raw);m.host_permissions=m.host_permissions.filter(x=>!x.includes("127.0.0.1"));delete m.background;m.description="Private writing tone coach and sampled Bluesky score beta";return JSON.stringify(m,null,2)+"\n";});
-edit("popup.html",s=>s.replace('id="ai-settings"','id="ai-settings" hidden style="display:none"').replace("Private prototype","Private beta").replace("No post text or score is retained.","Post text is not retained. Aggregate scores can be saved on request.").replace("Nothing is saved after closing this tab.","Session history is cleared on close unless explicitly saved."));
+edit("popup.html",s=>s.replace(/<section id="hosted-staging">[\s\S]*?<\/section><script src="hosted-config\.js"><\/script>/,"").replace('id="ai-settings"','id="ai-settings" hidden style="display:none"').replace("Private prototype","Private beta").replace("No post text or score is retained.","Post text is not retained. Aggregate scores can be saved on request.").replace("Nothing is saved after closing this tab.","Session history is cleared on close unless explicitly saved."));
 edit("data.html",s=>s.replace("<section><h2>Connect Bluesky (development)","<section hidden style=\"display:none\"><h2>Connect Bluesky (development)"));
 edit("content.js",s=>s.replace("panel.innerHTML=","panel.innerHTML=").replace("<details data-options>","<details data-options hidden style=\"display:none\">"));
 // Hidden controls are not a security boundary: disable their handlers and remove developer pages.
-edit("popup.js",s=>s.replace(/document\.getElementById\("ai-settings"\)\.addEventListener\([^\n]+/,'document.getElementById("ai-settings").disabled=true;'));
+edit("popup.js",s=>s.split("// Development-only launcher.")[0].replace(/document\.getElementById\("ai-settings"\)\.addEventListener\([^\n]+/,'document.getElementById("ai-settings").disabled=true;'));
 edit("data.js",s=>s.replace(/ \$\("open-oauth"\)\.addEventListener\("click",\(\)=>\{[\s\S]*?\n \}\);/,' $("open-oauth").disabled=true;'));
 edit("content.js",s=>s.replace('chrome.runtime.sendMessage({type:"MYVIBE_AI_ANALYZE",text:requestedText,context},(response)=>{','((message,callback)=>callback({error:"AI is unavailable in this beta."}))({type:"MYVIBE_AI_ANALYZE",text:requestedText,context},(response)=>{'));
 for(const name of ["background.js","ai-settings.html","ai-settings.js"])fs.rmSync(path.join(out,name),{force:true});
