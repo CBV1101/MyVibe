@@ -4,7 +4,7 @@ let csrf=null,revision=0,rewrite=null;
 function reset(){revision++;el("consent").checked=false;el("result").hidden=true;el("use").hidden=true;rewrite=null;for(const id of ["interpretation","reason","rewrite"])el(id).textContent="";}
 let pairRevision=0,pairTimer;
 function clearPair(){pairRevision++;clearTimeout(pairTimer);el("pair-code").value="";el("pair-consent").checked=false;el("pair-status").textContent="";}
-function clear(){clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
+function clear(){el("billing").hidden=true;el("billing-consent").checked=false;el("billing-status").textContent="";clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
 async function refresh(){
  csrf=null;clear();el("connected").hidden=true;el("login").hidden=true;
  try{
@@ -14,6 +14,7 @@ async function refresh(){
   const data=await res.json();
   if(!data.linked||typeof data.csrf!=="string")throw Error();
   csrf=data.csrf;el("identity").textContent=data.did;el("connected").hidden=false;el("coach").hidden=!data.aiAvailable;el("status").textContent="Connected privately";
+  el("billing").hidden=data.billingAvailable!==true;el("billing-plan").textContent=data.plan==="pro"?"Current plan: Pro":"Current plan: Free";el("billing-form").hidden=data.plan==="pro";
  }catch{el("status").textContent="Account service unavailable";}
 }
 async function post(path,body,credential){return fetch(path,{method:"POST",headers:{"Content-Type":"application/json","x-myvibe-csrf":credential},body:JSON.stringify(body)});}
@@ -58,4 +59,19 @@ el("pair").addEventListener("submit",async e=>{
   pairTimer=setTimeout(()=>{clearPair();el("pair-status").textContent="Pairing code expired.";},120000);
  }catch{if(current===pairRevision)el("pair-status").textContent="Pairing unavailable. Try again with consent.";}
  finally{el("pair-submit").disabled=false;}
+});
+
+el("billing-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!csrf||!el("billing-consent").checked||el("billing-submit").disabled)return;
+ const credential=csrf,plan=el("billing-interval").value;
+ el("billing-consent").checked=false;el("billing-submit").disabled=true;
+ try{
+  const res=await post("/v1/billing/checkout",{plan,consent:true},credential);
+  if(!res.ok)throw Error();
+  const data=await res.json(),url=new URL(data.url);
+  if(credential!==csrf)return;
+  if(url.origin!=="https://checkout.stripe.com"||url.username||url.password)throw Error();
+  location.assign(url.href);
+ }catch{if(credential===csrf)el("billing-status").textContent="Checkout unavailable. No payment confirmed.";}
+ finally{el("billing-submit").disabled=false;}
 });
