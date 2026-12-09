@@ -5,7 +5,7 @@ function reset(){revision++;el("consent").checked=false;el("result").hidden=true
 let pairRevision=0,pairTimer;
 function clearPair(){pairRevision++;clearTimeout(pairTimer);el("pair-code").value="";el("pair-consent").checked=false;el("pair-status").textContent="";}
 let archiveRevision=0;
-function clearArchive(){archiveRevision++;el("archive-file").value="";el("archive-consent").checked=false;el("archive-file").disabled=true;el("archive-details").replaceChildren();el("archive-status").textContent="";}
+function clearArchive(){archiveRevision++;el("archive-file").value="";el("archive-consent").checked=false;el("archive-file").disabled=true;el("archive-details").replaceChildren();el("archive-trends").replaceChildren();el("archive-undated").textContent="";el("archive-status").textContent="";}
 function clear(){clearArchive();el("archive-panel").hidden=true;el("billing").hidden=true;el("billing-consent").checked=false;el("billing-status").textContent="";clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
 async function refresh(){
  csrf=null;clear();el("connected").hidden=true;el("login").hidden=true;
@@ -96,7 +96,7 @@ el("archive-clear").addEventListener("click",clearArchive);
 el("archive-consent").addEventListener("change",()=>{if(!el("archive-consent").checked)clearArchive();else el("archive-file").disabled=false;});
 el("archive-file").addEventListener("change",async()=>{
  const file=el("archive-file").files?.[0],credential=csrf,id=++archiveRevision;
- el("archive-details").replaceChildren();
+ el("archive-details").replaceChildren();el("archive-trends").replaceChildren();el("archive-undated").textContent="";
  if(!file||!credential||!el("archive-consent").checked)return;
  try{
   if(file.size>8*1024*1024)throw Error();
@@ -109,6 +109,15 @@ el("archive-file").addEventListener("change",async()=>{
   if(id!==archiveRevision||credential!==csrf)return;
   const report=MyVibeArchive.analyzeArchive(MyVibeArchive.parseArchive(raw,file.name),MyVibeTone,MyVibeHistory);
   el("archive-status").textContent="Private sample score: "+report.score+"/100 · "+report.count+" messages · "+report.positive+" positive, "+report.negative+" negative, "+report.neutral+" neutral. Showing up to 100 largest changes.";
+  const trends=MyVibeTrends.summarize(report.timeline);
+  el("archive-undated").textContent=trends.undated+" messages without usable dates.";
+  for(const period of trends.periods){
+   const row=document.createElement("tr");
+   for(const value of [period.period,period.average,period.count,period.positive,period.negative,period.neutral]){
+    const cell=document.createElement("td");cell.textContent=String(value);row.append(cell);
+   }
+   el("archive-trends").append(row);
+  }
   for(const entry of report.timeline.slice().sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,100)){
    const li=document.createElement("li");li.textContent="Message "+entry.index+": "+entry.text+" — "+entry.previous+" → "+entry.after+" ("+entry.delta+" points). "+(entry.reasons.map(r=>r.label).join("; ")||"No detected signals.");el("archive-details").append(li);
   }
