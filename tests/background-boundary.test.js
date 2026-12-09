@@ -5,14 +5,14 @@ const vm=require("node:vm");
 const fs=require("node:fs");
 const path=require("node:path");
 const script=fs.readFileSync(path.join(__dirname,"../extension/background.js"),"utf8");
-function setup({enabled=true,responseBody='{"score":50}',status=200}={}){
- let listener,fetches=0;
- const chrome={runtime:{id:"myvibe-test",onMessage:{addListener:fn=>listener=fn}},storage:{local:{get:(_defaults,cb)=>cb({aiEnabled:enabled,aiToken:"test-token",myvibeCoachSettings:{enabled:true,disabledSites:[]}})},onChanged:{addListener:()=>{},removeListener:()=>{}}}};
- const ctx={chrome,AbortController,setTimeout,clearTimeout,fetch:async()=>{fetches++;return {ok:status===200,status,text:async()=>responseBody}}};
+function setup({enabled=true,responseBody='{"score":50}',status=200,hosted=null}={}){
+ let listener,fetches=0,lastRequest;
+ const chrome={runtime:{id:"myvibe-test",onMessage:{addListener:fn=>listener=fn}},storage:{session:{get:async()=>({myvibeHostedCredential:hosted})},local:{get:(_defaults,cb)=>cb({aiEnabled:enabled,aiToken:"test-token",myvibeCoachSettings:{enabled:true,disabledSites:[]}})},onChanged:{addListener:()=>{},removeListener:()=>{}}}};
+ const ctx={importScripts:()=>{},MyVibeHostedOrigin:hosted?"https://myvibe.example":null,URL,chrome,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{lastRequest={url,options};fetches++;return {ok:status===200,status,text:async()=>responseBody}}};
  vm.runInNewContext(script,ctx);
  const sender={id:"myvibe-test",frameId:0,url:"https://bsky.app/"};
  function send(message,s=sender){return new Promise(resolve=>{const keep=listener(message,s,resolve);if(keep===false)return;});}
- return {send,sender,get fetches(){return fetches}};
+ return {send,sender,get lastRequest(){return lastRequest},get fetches(){return fetches}};
 }
 test("AI relay rejects other extension IDs, subframes and unsupported sites",async()=>{
  const a=setup(),message={type:"MYVIBE_AI_ANALYZE",text:"hello"};
@@ -40,4 +40,13 @@ test("AI relay returns valid structured response for authorized click",async()=>
  const response=await a.send({type:"MYVIBE_AI_ANALYZE",text:"hello",context:""});
  assert.equal(response.result.score,50);
  assert.equal(a.fetches,1);
+});
+
+test("paired AI uses configured HTTPS origin and cookie-free consent",async()=>{
+ const token="a".repeat(43),a=setup({enabled:false,hosted:{origin:"https://myvibe.example",token,expires:Date.now()+60000},responseBody:'{"analysis":{"score":50}}'});
+ assert.equal((await a.send({type:"MYVIBE_AI_ANALYZE",text:"hello"})).result.score,50);
+ assert.equal(a.lastRequest.url,"https://myvibe.example/v1/extension/analyze");
+ assert.equal(a.lastRequest.options.credentials,"omit");
+ assert.equal(a.lastRequest.options.headers.Authorization,"Bearer "+token);
+ assert.equal(JSON.parse(a.lastRequest.options.body).consent,true);
 });
