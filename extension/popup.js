@@ -52,7 +52,7 @@ refresh();
 const siteKey="myvibeCoachSettings";
 const defaults={enabled:true,disabledSites:[]};
 function normalized(value){
- return {enabled:value?.enabled!==false,disabledSites:Array.isArray(value?.disabledSites)?value.disabledSites.filter(x=>["x.com","reddit.com","threads.net","bsky.app"].includes(x)):[]};
+ return {enabled:value?.enabled!==false,disabledSites:Array.isArray(value?.disabledSites)?value.disabledSites.filter(x=>["x.com","reddit.com","threads.net","bsky.app","facebook.com","instagram.com"].includes(x)):[]};
 }
 function showControls(value){
  const settings=normalized(value),site=document.getElementById("site-choice").value;

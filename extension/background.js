@@ -5,10 +5,11 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(message?.type!=="MYVIBE_AI_ANALYZE")return false;
  // Only accept messages from this extension's content scripts on supported sites.
  const url=sender?.url||"";
+ if(/\/(?:messages?|messaging|inbox|chat|direct|messenger)(?:\/|\?|#|$)/i.test(url)){reply({error:"Private messaging excluded"});return false;}
  if(sender?.id!==chrome.runtime.id||sender?.frameId!==0){
   reply({error:"Unsupported sender"});return false;
  }
- if(!/^https:\/\/(x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|bsky\.app)\//.test(url)){
+ if(!/^https:\/\/(x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|bsky\.app|www\.facebook\.com|www\.instagram\.com)\//.test(url)){
   reply({error:"Unsupported source"});return false;
  }
  chrome.storage.local.get({aiEnabled:false,aiToken:"",myvibeCoachSettings:{enabled:true,disabledSites:[]}},async ({aiEnabled,aiToken,myvibeCoachSettings})=>{

@@ -20,10 +20,16 @@
   if(node.closest('[aria-hidden="true"],[inert]')||node.disabled||node.readOnly||node.getAttribute("aria-readonly")==="true")return false;
   if(node.closest('[role="search"],[role="navigation"],header,nav,[data-myvibe-ignore]'))return false;
   // Fail closed on known private-message routes and explicitly labeled private fields.
-  if(/(?:^|\/)(?:messages?|messaging|inbox|chat|direct)(?:\/|$)/i.test(location.pathname))return false;
+  if(/(?:^|\/)(?:messages?|messaging|inbox|chat|direct|messenger)(?:\/|$)/i.test(location.pathname))return false;
   const privateLabel=/\b(?:direct message|private message|send (?:a )?message|chat message|search|password|verification code)\b/i;
   for(let field=node;field&&field!==document.body;field=field.parentElement){
    if(privateLabel.test([field.getAttribute("aria-label"),field.getAttribute("placeholder"),field.getAttribute("data-placeholder")].filter(Boolean).join(" ")))return false;
+  }
+  if(["facebook.com","instagram.com"].includes(site)){
+   // Only positively identified public composers; ambiguous and localized fields remain excluded.
+   const label=[node.getAttribute("aria-label"),node.getAttribute("placeholder"),node.getAttribute("data-placeholder")].filter(Boolean).join(" ").trim();
+   if(!/^(?:write a (?:public )?comment|add a comment|comment|create (?:a )?post|what.s on your mind\??|write a caption)[.!…]*$/i.test(label))return false;
+   if(node.closest('[aria-label*="Messenger" i],[aria-label*="Chat" i],[aria-label*="Message" i]'))return false;
   }
   if(node.closest('form')?.querySelector('input[type="password"]'))return false;
   if(node.matches("textarea")&&node.type==="search")return false;
