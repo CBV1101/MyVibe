@@ -16,7 +16,8 @@ function createHostedRuntime({env,db,oauth,analyze=null}){
  const oauthFlow=createHostedOAuth({oauth,sessions});
  if(![undefined,"0","1"].includes(env.MYVIBE_BILLING_TEST))throw Error("Invalid billing flag");
  const billing=env.MYVIBE_BILLING_TEST==="1"?require("./billing.js").createBilling({secret:env.STRIPE_SECRET_KEY,monthly:env.MYVIBE_PRICE_MONTHLY,annual:env.MYVIBE_PRICE_ANNUAL,origin}):null;
- const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze,billing});
+ const webhook=billing?{verify:require("./billing-events.js").createEventVerifier({secret:env.STRIPE_WEBHOOK_SECRET}),reconcile:require("./billing-reconcile.js").createReconciler({db,secret:env.STRIPE_SECRET_KEY,monthly:env.MYVIBE_PRICE_MONTHLY,annual:env.MYVIBE_PRICE_ANNUAL})}:null;
+ const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze,billing,webhook});
  server.requestTimeout=15000;
  server.headersTimeout=10000;
  server.keepAliveTimeout=5000;
