@@ -30,7 +30,7 @@ const assert=require("node:assert/strict");
 assert.deepEqual(manifest.permissions,["storage"]);
 assert.deepEqual(manifest.host_permissions,["https://public.api.bsky.app/*"]);
 assert.equal(manifest.content_scripts.length,1);
-assert.deepEqual(manifest.content_scripts[0].matches,["https://x.com/*","https://twitter.com/*","https://www.reddit.com/*","https://www.threads.net/*","https://bsky.app/*"]);
+assert.deepEqual(manifest.content_scripts[0].matches,["https://x.com/*","https://twitter.com/*","https://www.reddit.com/*","https://www.threads.net/*","https://bsky.app/*","https://www.facebook.com/*","https://www.instagram.com/*"]);
 for(const key of ["background","optional_permissions","optional_host_permissions","externally_connectable","web_accessible_resources","oauth2","sandbox"])assert.equal(manifest[key],undefined,"Unexpected beta manifest capability: "+key);
 for(const entry of fs.readdirSync(out,{withFileTypes:true})){
  assert.ok(entry.isFile(),"Unexpected directory in beta package");
