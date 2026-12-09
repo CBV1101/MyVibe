@@ -1,0 +1,16 @@
+"use strict";
+function createBilling({secret,monthly,annual,origin,fetcher=globalThis.fetch}){
+ if(!/^sk_test_[A-Za-z0-9_]+$/.test(secret||""))throw Error("Test Stripe key required");
+ if(![monthly,annual].every(v=>/^price_[A-Za-z0-9]+$/.test(v||""))||monthly===annual)throw Error("Distinct configured prices required");
+ const u=new URL(origin);if(u.protocol!=="https:"||u.origin!==origin)throw Error("HTTPS origin required");
+ return {async checkout(accountId,plan){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)||!["monthly","annual"].includes(plan))throw Error("Invalid checkout");
+  const body=new URLSearchParams({mode:"subscription","line_items[0][price]":plan==="monthly"?monthly:annual,"line_items[0][quantity]":"1",client_reference_id:accountId,"subscription_data[metadata][account_id]":accountId,success_url:origin+"/?billing=returned",cancel_url:origin+"/?billing=cancelled"});
+  const res=await fetcher("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/x-www-form-urlencoded"},body,redirect:"error",signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error("Checkout unavailable");
+  const data=await res.json(),url=new URL(data.url);
+  if(data.livemode!==false||url.origin!=="https://checkout.stripe.com"||url.username||url.password)throw Error("Invalid checkout response");
+  return {url:url.href};
+ }};
+}
+module.exports={createBilling};
