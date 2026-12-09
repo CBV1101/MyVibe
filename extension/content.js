@@ -31,6 +31,16 @@
    if(!/^(?:write a (?:public )?comment|add a comment|comment|create (?:a )?post|what.s on your mind\??|write a caption)[.!…]*$/i.test(label))return false;
    if(node.closest('[aria-label*="Messenger" i],[aria-label*="Chat" i],[aria-label*="Message" i]'))return false;
   }
+  if(["linkedin.com","youtube.com","tiktok.com"].includes(site)){
+   // Public comment coaching only, on known public content routes.
+   const path=location.pathname;
+   if(site==="linkedin.com"&&!/^\/(?:feed(?:\/|$)|posts\/)/.test(path))return false;
+   if(site==="youtube.com"&&!/^\/(?:watch$|shorts\/)/.test(path))return false;
+   if(site==="tiktok.com"&&!/^\/@[^/]+\/video\/\d+\/?$/.test(path))return false;
+   const labels=["aria-label","placeholder","data-placeholder"].map(k=>node.getAttribute(k)).filter(Boolean);
+   if(!labels.length||!labels.every(label=>/^(?:add (?:a )?(?:public )?comment|write (?:a )?comment|leave (?:a )?comment|comment)[.!…]*$/i.test(label.trim())))return false;
+   if(node.closest('[aria-label*="message" i],[aria-label*="chat" i],[aria-label*="inbox" i]'))return false;
+  }
   if(node.closest('form')?.querySelector('input[type="password"]'))return false;
   if(node.matches("textarea")&&node.type==="search")return false;
   if(node.matches("textarea"))return true;
@@ -99,6 +109,7 @@
   }
  });
  window.addEventListener("popstate",()=>{if(active&&!usableEditor(active))hideCoach();});
+ window.navigation?.addEventListener("currententrychange",()=>{if(active)hideCoach();});
  window.addEventListener("scroll",()=>{if(active)positionCoach();},{capture:true,passive:true});
  window.addEventListener("resize",()=>{if(active&&panel.style.display!=="none")positionCoach();},{passive:true});
  document.addEventListener("keydown",event=>{
