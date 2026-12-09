@@ -1,6 +1,6 @@
 "use strict";
 const http=require("node:http");
-function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,billing=null,limit=20,maxConcurrent=4}){
+function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,billing=null,webhook=null,limit=20,maxConcurrent=4}){
  const parsed=new URL(origin);
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
@@ -15,6 +15,18 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
   const send=(status,body)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));};
   try{
    if(req.headers.host!==parsed.host)return send(421,{error:"Invalid host"});
+   if(req.method==="POST"&&req.url==="/v1/billing/webhook"){
+    if(!webhook)return send(404,{error:"Not found"});
+    if(req.headers.cookie||!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(400,{error:"Invalid webhook request"});
+    if(active>=maxConcurrent)return send(503,{error:"Service busy"});
+    active++;try{
+     let size=0;const chunks=[];
+     for await(const chunk of req){size+=chunk.length;if(size>262144){res.writeHead(413,{"Connection":"close"});res.end();return;}chunks.push(chunk);}
+     let event;try{event=webhook.verify(Buffer.concat(chunks),req.headers["stripe-signature"]);}catch{return send(400,{error:"Invalid signature or event"});}
+     await webhook.reconcile(event);
+     return send(200,{received:true});
+    }finally{active--;}
+   }
    if(req.method==="GET"&&req.url==="/oauth/client.json")return send(200,require("./hosted-metadata.js").metadata(origin));
    if(req.url==="/health"&&req.method==="GET")return send(200,{ok:true,publicBadges:false});
    if(req.method==="GET"&&["/","/hosted-ui.js"].includes(req.url)){
