@@ -269,3 +269,38 @@ if(hostedOpen){
  document.getElementById("hosted-status").textContent=destination?"Opens "+destination:"Staging endpoint not configured.";
  hostedOpen.addEventListener("click",()=>{if(destination)chrome.tabs.create({url:destination});});
 }
+
+if(hostedOpen){
+ const start=document.getElementById("hosted-start-pair"),redeem=document.getElementById("hosted-redeem"),challenge=document.getElementById("hosted-challenge"),code=document.getElementById("hosted-code"),status=document.getElementById("hosted-status");
+ const origin=globalThis.MyVibeHostedOrigin;
+ const valid=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{43}$/.test(v);
+ const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+ let verifier=null,epoch=0;
+ start.disabled=hostedOpen.disabled;
+ start.addEventListener("click",async()=>{
+  const current=++epoch;verifier=null;redeem.disabled=true;challenge.value="";code.value="";
+  try{
+   const next=encode(crypto.getRandomValues(new Uint8Array(32)));
+   const digest=encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(next))));
+   if(current!==epoch)return;
+   verifier=next;challenge.value=digest;redeem.disabled=false;status.textContent="Copy challenge to the connected coach, then paste its approved code here. Keep this dashboard open.";
+  }catch{status.textContent="Could not generate challenge.";}
+ });
+ redeem.addEventListener("click",async()=>{
+  if(!verifier||!valid(code.value)||hostedOpen.disabled)return;
+  const current=++epoch,body={code:code.value,verifier};verifier=null;code.value="";challenge.value="";redeem.disabled=true;
+  try{
+   const res=await fetch(origin+"/v1/extension/exchange",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000)});
+   if(!res.ok)throw Error();
+   const data=await res.json();
+   if(current!==epoch)return;
+   if(!valid(data.credential)||data.expiresIn!==900)throw Error();
+   await chrome.storage.session.set({myvibeHostedCredential:{origin,token:data.credential,expires:Date.now()+900000}});
+   if(current===epoch)status.textContent="Paired for 15 minutes. Inline hosted AI is not enabled yet.";
+  }catch{if(current===epoch)status.textContent="Pairing failed. Generate a new challenge; staging host permission is required.";}
+ });
+ document.getElementById("hosted-forget").addEventListener("click",async()=>{
+  epoch++;verifier=null;challenge.value="";code.value="";redeem.disabled=true;
+  await chrome.storage.session.remove("myvibeHostedCredential");status.textContent="Local connection forgotten.";
+ });
+}
