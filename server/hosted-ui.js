@@ -1,0 +1,42 @@
+"use strict";
+const el=id=>document.getElementById(id);
+let csrf=null,revision=0,rewrite=null;
+function reset(){revision++;el("consent").checked=false;el("result").hidden=true;el("use").hidden=true;rewrite=null;for(const id of ["interpretation","reason","rewrite"])el(id).textContent="";}
+function clear(){el("draft").value="";el("context").value="";reset();}
+async function refresh(){
+ csrf=null;clear();el("connected").hidden=true;el("login").hidden=true;
+ try{
+  const res=await fetch("/v1/account",{cache:"no-store"});
+  if(res.status===401){el("login").hidden=false;el("status").textContent="Not connected";return;}
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(!data.linked||typeof data.csrf!=="string")throw Error();
+  csrf=data.csrf;el("identity").textContent=data.did;el("connected").hidden=false;el("coach").hidden=!data.aiAvailable;el("status").textContent="Connected privately";
+ }catch{el("status").textContent="Account service unavailable";}
+}
+async function post(path,body,credential){return fetch(path,{method:"POST",headers:{"Content-Type":"application/json","x-myvibe-csrf":credential},body:JSON.stringify(body)});}
+for(const id of ["draft","context"])el(id).addEventListener("input",reset);
+el("clear").addEventListener("click",clear);
+el("use").addEventListener("click",()=>{if(rewrite){el("draft").value=rewrite;reset();}});
+el("coach").addEventListener("submit",async e=>{
+ e.preventDefault();if(!csrf||!el("consent").checked)return;
+ const credential=csrf,body={text:el("draft").value,context:el("context").value,consent:true};
+ reset();const current=revision;el("analyze").disabled=true;
+ try{
+  const res=await post("/v1/analyze",body,credential);
+  if(current!==revision||credential!==csrf)return;
+  if(!res.ok)throw Error();
+  const {analysis}=await res.json();
+  if(current!==revision||credential!==csrf)return;
+  el("interpretation").textContent=analysis.interpretation||"";el("reason").textContent=analysis.reason||"";
+  if(analysis.confidence!=="low"&&analysis.label!=="uncertain"&&typeof analysis.rewrite==="string"&&analysis.rewrite){rewrite=analysis.rewrite;el("rewrite").textContent=rewrite;el("use").hidden=false;}
+  el("result").hidden=false;
+ }catch{if(current===revision)el("status").textContent="Analysis unavailable; try again with consent.";}
+ finally{el("analyze").disabled=false;}
+});
+el("logout").addEventListener("click",async()=>{
+ const credential=csrf;csrf=null;clear();el("connected").hidden=true;
+ try{const res=await post("/v1/disconnect",{},credential);if(!res.ok)throw Error();await refresh();}
+ catch{el("status").textContent="Disconnect not confirmed. Reload to check account status.";}
+});
+refresh();
