@@ -30,6 +30,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     if(c?.origin===origin&&typeof c.token==="string"&&/^[A-Za-z0-9_-]{43}$/.test(c.token)&&c.expires>Date.now())hosted=c;
    }
   }catch{reply({error:"Could not read connection"});return;}
+  if(!aiEnabled){reply({error:"AI is disabled in extension settings"});return;}
   if(!hosted&&(!aiEnabled||!aiToken)){reply({error:"AI is disabled; connect an account or enable local AI first"});return;}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
   let revoked=false;
@@ -42,6 +43,12 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   };
   chrome.storage.onChanged.addListener(onSettingsChanged);
   try{
+   const latest=await chrome.storage.local.get({aiEnabled:false,aiToken:"",myvibeCoachSettings:{enabled:true,disabledSites:[]}});
+   if(revoked||!latest.aiEnabled||latest.aiToken!==aiToken||latest.myvibeCoachSettings?.enabled===false||latest.myvibeCoachSettings?.disabledSites?.includes?.(site))throw Error("Settings changed");
+   if(hosted){
+    const {myvibeHostedCredential:current}=await chrome.storage.session.get("myvibeHostedCredential");
+    if(revoked||current?.token!==hosted.token||current.origin!==hosted.origin||current.expires<=Date.now())throw Error("Connection changed");
+   }
    const response=await fetch(hosted?hosted.origin+"/v1/extension/analyze":ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(hosted?hosted.token:aiToken)},
      body:JSON.stringify(hosted?{text,context,consent:true}:{text,context}),signal:controller.signal,redirect:"error",credentials:"omit",cache:"no-store"});
    if(!response.ok)throw new Error("Local companion: "+response.status);
