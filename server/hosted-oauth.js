@@ -36,7 +36,7 @@ function createHostedOAuth({oauth,sessions,clock=Date.now,maxPending=100}){
    if(!equal(entry.state,state)||!isDid(session?.did))return send(403,{error:"Identity verification failed"});
    const issued=await sessions.issue(session.did);
    res.setHeader("Set-Cookie",[clear,issued.cookie]);
-   res.writeHead(303,{Location:"/v1/account"});res.end();return true;
+   res.writeHead(303,{Location:"/"});res.end();return true;
   }catch{return send(400,{error:"Login could not be completed"});}
  };
 }
