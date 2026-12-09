@@ -1,6 +1,6 @@
 "use strict";
 const http=require("node:http");
-function createHostedAPI({origin,sessions,repository,analyze=null,limit=20,maxConcurrent=4}){
+function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,limit=20,maxConcurrent=4}){
  const parsed=new URL(origin);
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
@@ -14,6 +14,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,limit=20,maxCo
   try{
    if(req.headers.host!==parsed.host)return send(421,{error:"Invalid host"});
    if(req.url==="/health"&&req.method==="GET")return send(200,{ok:true,publicBadges:false});
+   if(oauthFlow&&req.method==="GET"&&await oauthFlow(req,res))return;
    const read=req.method==="GET"&&req.url==="/v1/account";
    const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect"].includes(req.url);
    if(!read&&!write)return send(404,{error:"Not found"});
