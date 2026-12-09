@@ -4,6 +4,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
  const parsed=new URL(origin);
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
+ const grants=require("./extension-grants.js").createExtensionGrants();
  let active=0;
  return http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
@@ -23,7 +24,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    }
    if(oauthFlow&&req.method==="GET"&&await oauthFlow(req,res))return;
    const read=req.method==="GET"&&req.url==="/v1/account";
-   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect"].includes(req.url);
+   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair"].includes(req.url);
    if(!read&&!write)return send(404,{error:"Not found"});
    if((write&&req.headers.origin!==origin)||(req.headers.origin&&req.headers.origin!==origin)||(req.headers["sec-fetch-site"]&&!["same-origin","none"].includes(req.headers["sec-fetch-site"])))return send(403,{error:"Foreign request"});
    const cookie=req.headers.cookie,csrf=req.headers["x-myvibe-csrf"];
@@ -33,16 +34,24 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    if(req.url==="/v1/disconnect"){
     const cleared=await sessions.disconnect(cookie,csrf);
     if(!cleared)return send(401,{error:"Session ended"});
+    grants.revoke(account.accountId);
     res.setHeader("Set-Cookie",cleared);
     return send(200,{linked:false,publicScore:null});
    }
-   if(!analyze)return send(503,{error:"AI unavailable"});
+   if(req.url!=="/v1/pair"&&!analyze)return send(503,{error:"AI unavailable"});
    if(!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(415,{error:"JSON required"});
    let size=0,chunks=[];
    for await(const chunk of req){size+=chunk.length;if(size>20000){chunks=null;break;}chunks.push(chunk);}
    if(!chunks){if(!res.destroyed)return send(413,{error:"Request too large"});return;}
    let body;
    try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON"});}
+   if(req.url==="/v1/pair"){
+    if(body?.consent!==true||typeof body.challenge!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(body.challenge))return send(400,{error:"Explicit pairing consent and challenge required"});
+    const current=await sessions.authenticate(cookie,csrf,{mutation:true});
+    if(!current||current.accountId!==account.accountId)return send(401,{error:"Session ended"});
+    const code=grants.issue(account.accountId,body.challenge);
+    return code?send(200,{code,expiresIn:120}):send(429,{error:"Pairing capacity reached"});
+   }
    if(body?.consent!==true||typeof body.text!=="string"||!body.text.trim()||body.text.length>3000||typeof(body.context??"")!=="string"||(body.context??"").length>1500)return send(400,{error:"Explicit consent and valid draft required"});
    if(active>=maxConcurrent)return send(429,{error:"AI service busy"});
    active++;
