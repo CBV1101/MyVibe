@@ -1,0 +1,23 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {randomBytes,createHash}=require("node:crypto");
+const {createExtensionGrants}=require("../server/extension-grants.js");
+test("pairing grants require possession of verifier and expire or revoke",()=>{
+ let now=0;
+ const grants=createExtensionGrants({clock:()=>now,maxPending:2,ttl:1000});
+ const verifier=randomBytes(32).toString("base64url");
+ const challenge=createHash("sha256").update(verifier).digest("base64url");
+ const code=grants.issue("owner",challenge);
+ assert.equal(grants.redeem(code,randomBytes(32).toString("base64url")),null);
+ assert.equal(grants.redeem(code,verifier),"owner");
+ assert.equal(grants.redeem(code,verifier),null);
+ const a=grants.issue("owner",challenge),b=grants.issue("other",challenge);
+ assert.equal(grants.issue("third",challenge),null);
+ grants.revoke("owner");
+ assert.equal(grants.redeem(a,verifier),null);
+ assert.equal(grants.redeem(b,verifier),"other");
+ const expired=grants.issue("owner",challenge);
+ now=1000;
+ assert.equal(grants.redeem(expired,verifier),null);
+ assert.equal(grants.issue("owner","invalid"),null);
+});
