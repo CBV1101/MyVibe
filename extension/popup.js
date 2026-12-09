@@ -258,3 +258,14 @@ chrome.storage.onChanged.addListener((changes,area)=>{
  });
  if(changes[savedTrendKey]&&!changes[savedTrendKey].newValue){clearTrends();trendStatus("Saved history removed.");}
 });
+
+// Development-only launcher. Never transfer draft text or credentials in a URL.
+const hostedOpen=document.getElementById("hosted-open");
+if(hostedOpen){
+ const origin=globalThis.MyVibeHostedOrigin;
+ let destination=null;
+ try{const u=new URL(origin);if(u.protocol==="https:"&&u.origin===origin)destination=u.origin+"/";}catch{}
+ hostedOpen.disabled=!destination;
+ document.getElementById("hosted-status").textContent=destination?"Opens "+destination:"Staging endpoint not configured.";
+ hostedOpen.addEventListener("click",()=>{if(destination)chrome.tabs.create({url:destination});});
+}
