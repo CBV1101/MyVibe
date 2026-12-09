@@ -5,6 +5,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
  const grants=require("./extension-grants.js").createExtensionGrants();
+ const credentials=require("./extension-credentials.js").createExtensionCredentials();
  let active=0;
  return http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
@@ -23,6 +24,30 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     return res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,js?"hosted-ui.js":"hosted.html")));
    }
    if(oauthFlow&&req.method==="GET"&&await oauthFlow(req,res))return;
+   const exchange=req.method==="POST"&&req.url==="/v1/extension/exchange";
+   const extensionAI=req.method==="POST"&&req.url==="/v1/extension/analyze";
+   if(exchange||extensionAI){
+    if(req.headers.cookie||!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(403,{error:"Cookie-free JSON required"});
+    if(req.headers.origin&&!/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin))return send(403,{error:"Unsupported origin"});
+    let size=0;const chunks=[];
+    for await(const chunk of req){size+=chunk.length;if(size>20000){res.writeHead(413,{"Connection":"close"});res.end();return;}chunks.push(chunk);}
+    let body;try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON"});}
+    if(exchange){const accountId=grants.redeem(body?.code,body?.verifier);if(!accountId)return send(401,{error:"Invalid pairing"});const credential=credentials.issue(accountId);return credential?send(200,{credential,expiresIn:900}):send(429,{error:"Credential capacity reached"});}
+    const bearer=String(req.headers.authorization||"").match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+    const accountId=credentials.authenticate(bearer);
+    if(!accountId)return send(401,{error:"Authentication required"});
+    if(!analyze)return send(503,{error:"AI unavailable"});
+    if(body?.consent!==true||typeof body.text!=="string"||!body.text.trim()||body.text.length>3000||typeof(body.context??"")!=="string"||(body.context??"").length>1500)return send(400,{error:"Explicit consent and valid draft required"});
+    if(active>=maxConcurrent)return send(429,{error:"AI service busy"});
+    active++;try{
+     const quota=await repository.consume(accountId,limit);
+     if(!quota.allowed)return send(429,{error:"Daily allowance reached"});
+     if(credentials.authenticate(bearer)!==accountId)return send(401,{error:"Session ended"});
+     const result=await analyze(body.text,body.context??"");
+     if(credentials.authenticate(bearer)!==accountId)return send(401,{error:"Session ended"});
+     return send(200,{analysis:result,remaining:quota.remaining});
+    }finally{active--;}
+   }
    const read=req.method==="GET"&&req.url==="/v1/account";
    const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair"].includes(req.url);
    if(!read&&!write)return send(404,{error:"Not found"});
@@ -35,6 +60,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     const cleared=await sessions.disconnect(cookie,csrf);
     if(!cleared)return send(401,{error:"Session ended"});
     grants.revoke(account.accountId);
+    credentials.revoke(account.accountId);
     res.setHeader("Set-Cookie",cleared);
     return send(200,{linked:false,publicScore:null});
    }
