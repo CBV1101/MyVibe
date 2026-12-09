@@ -15,9 +15,15 @@ test("account refresh hides Pro review after expiry and clears draft on session 
   const page=await context.newPage();await page.goto(url);
   await page.locator("#review-posts").waitFor({state:"visible"});
   await page.locator("#ai-draft").fill("Private synthetic draft");
-  pro=false;sessions.get("test").csrf="second";
+  pro=false;
   await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   await page.locator("#review-posts").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#ai-draft").inputValue(),"Private synthetic draft");
+  assert.equal(await page.locator("#review-summary").isVisible(),false);
+  sessions.get("test").csrf="second";
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.locator("#review-posts").waitFor({state:"hidden"});
+  await page.waitForFunction(()=>document.getElementById("ai-draft").value==="");
   assert.equal(await page.locator("#ai-draft").inputValue(),"");
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
