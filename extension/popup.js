@@ -296,7 +296,7 @@ if(hostedOpen){
    if(current!==epoch)return;
    if(!valid(data.credential)||data.expiresIn!==900)throw Error();
    await chrome.storage.session.set({myvibeHostedCredential:{origin,token:data.credential,expires:Date.now()+900000}});
-   if(current===epoch)status.textContent="Paired for 15 minutes. Inline hosted AI is not enabled yet.";
+   if(current===epoch)status.textContent="Paired for 15 minutes. Use the optional AI analysis button in a supported composer.";
   }catch{if(current===epoch)status.textContent="Pairing failed. Generate a new challenge; staging host permission is required.";}
  });
  document.getElementById("hosted-forget").addEventListener("click",async()=>{

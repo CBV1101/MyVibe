@@ -15,7 +15,7 @@ function harness(settings={}){
   }}
  };
  const fetch=()=>{fetchCalls++;return new Promise(resolve=>resolveFetch=resolve)};
- vm.runInNewContext(source,{chrome,fetch,AbortController,setTimeout,clearTimeout,URL,JSON});
+ vm.runInNewContext(source,{importScripts:()=>{},chrome,fetch,AbortController,setTimeout,clearTimeout,URL,JSON});
  const send=(url="https://bsky.app/profile/test")=>new Promise(resolve=>{
   listener({type:"MYVIBE_AI_ANALYZE",text:"Thank you!",context:""},{id:"extension-id",frameId:0,url},resolve);
  });
