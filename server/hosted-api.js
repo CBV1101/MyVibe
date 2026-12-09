@@ -1,6 +1,6 @@
 "use strict";
 const http=require("node:http");
-function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,limit=20,maxConcurrent=4}){
+function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,billing=null,limit=20,maxConcurrent=4}){
  const parsed=new URL(origin);
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
@@ -49,13 +49,13 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     }finally{active--;}
    }
    const read=req.method==="GET"&&req.url==="/v1/account";
-   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair"].includes(req.url);
+   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair","/v1/billing/checkout"].includes(req.url);
    if(!read&&!write)return send(404,{error:"Not found"});
    if((write&&req.headers.origin!==origin)||(req.headers.origin&&req.headers.origin!==origin)||(req.headers["sec-fetch-site"]&&!["same-origin","none"].includes(req.headers["sec-fetch-site"])))return send(403,{error:"Foreign request"});
    const cookie=req.headers.cookie,csrf=req.headers["x-myvibe-csrf"];
    const account=await sessions.authenticate(cookie,csrf,{mutation:write});
    if(!account)return send(401,{error:"Authentication required"});
-   if(read)return send(200,{linked:true,did:account.did,csrf:account.csrf,publicScore:null,aiAvailable:typeof analyze==="function"});
+   if(read)return send(200,{linked:true,did:account.did,csrf:account.csrf,publicScore:null,billingAvailable:!!billing,aiAvailable:typeof analyze==="function"});
    if(req.url==="/v1/disconnect"){
     const cleared=await sessions.disconnect(cookie,csrf);
     if(!cleared)return send(401,{error:"Session ended"});
@@ -64,13 +64,26 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     res.setHeader("Set-Cookie",cleared);
     return send(200,{linked:false,publicScore:null});
    }
-   if(req.url!=="/v1/pair"&&!analyze)return send(503,{error:"AI unavailable"});
+   if(req.url==="/v1/analyze"&&!analyze)return send(503,{error:"AI unavailable"});
    if(!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(415,{error:"JSON required"});
    let size=0,chunks=[];
    for await(const chunk of req){size+=chunk.length;if(size>20000){chunks=null;break;}chunks.push(chunk);}
    if(!chunks){if(!res.destroyed)return send(413,{error:"Request too large"});return;}
    let body;
    try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON"});}
+   if(req.url==="/v1/billing/checkout"){
+    if(!billing)return send(503,{error:"Billing unavailable"});
+    if(!body||!["monthly","annual"].includes(body.plan)||body.consent!==true||Object.keys(body).some(k=>!["plan","consent"].includes(k)))return send(400,{error:"Select a plan and confirm checkout"});
+    const current=await sessions.authenticate(cookie,csrf,{mutation:true});
+    if(!current||current.accountId!==account.accountId)return send(401,{error:"Session ended"});
+    if(active>=maxConcurrent)return send(429,{error:"Service busy"});
+    active++;try{
+     const checkout=await billing.checkout(account.accountId,body.plan);
+     const still=await sessions.authenticate(cookie,csrf,{mutation:true});
+     if(!still||still.accountId!==account.accountId)return send(401,{error:"Session ended"});
+     return send(200,checkout);
+    }finally{active--;}
+   }
    if(req.url==="/v1/pair"){
     if(body?.consent!==true||typeof body.challenge!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(body.challenge))return send(400,{error:"Explicit pairing consent and challenge required"});
     const current=await sessions.authenticate(cookie,csrf,{mutation:true});
