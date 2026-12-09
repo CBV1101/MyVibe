@@ -26,7 +26,7 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
    const url=route.request().url();
    if(url.startsWith("https:")||url.startsWith("http:"))requests.push(url);
    else return route.continue();
-   if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><textarea id="private" aria-label="Direct message"></textarea><textarea id="search" placeholder="Search"></textarea><div id="rich" contenteditable="true" role="textbox"></div></body></html>'});
+   if(/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|www\.facebook\.com|www\.instagram\.com|example\.invalid)\/myvibe-test$/.test(url))return route.fulfill({contentType:"text/html",body:'<!doctype html><html><body><textarea id="draft" aria-label="Post"></textarea><textarea id="private" aria-label="Direct message"></textarea><textarea id="search" placeholder="Search"></textarea><div id="rich" contenteditable="true" role="textbox" aria-label="Write a comment"></div></body></html>'});
    return route.abort();
   });
   const page=await context.newPage();
@@ -42,13 +42,17 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   assert.equal(await page.locator("[data-record]").count(),0);
   await page.locator("[data-close]").click();
   await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
-  for(const site of ["x.com","twitter.com","www.reddit.com","www.threads.net","bsky.app"]){
+  for(const site of ["x.com","twitter.com","www.reddit.com","www.threads.net","bsky.app","www.facebook.com","www.instagram.com"]){
    await page.goto("https://"+site+"/myvibe-test");
    await page.locator("#rich").fill("You are dumb.");
    await page.locator("#myvibe-tone-panel").waitFor({state:"visible",timeout:10000});
    assert.equal(await page.locator("#rich").textContent(),"You are dumb.");
    await page.locator("#rich").fill("I disagree with your argument.");
    await page.locator("#myvibe-tone-panel").waitFor({state:"hidden"});
+  }
+  for(const site of ["www.facebook.com","www.instagram.com"]){
+   await page.goto("https://"+site+"/myvibe-test");
+   for(const field of ["#private","#search","#draft"]){await page.locator(field).fill("You are dumb.");await page.waitForTimeout(500);assert.equal(await page.locator("#myvibe-tone-panel").isVisible(),false);}
   }
   // Discover the unpacked extension ID from Chromium itself (no mocked APIs).
   const manager=await context.newPage();
@@ -110,7 +114,7 @@ test("packaged MV3 extension injects local coach with real Chrome APIs", {timeou
   await page.locator("#draft").fill("You are dumb.");
   await page.waitForTimeout(500);
   assert.equal(await page.locator("#myvibe-tone-panel").count(),0);
-  assert.ok(requests.every(url=>/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|example\.invalid)\/(?:myvibe-test|favicon\.ico)$/.test(url)),"Unexpected page request: "+requests.join(", "));
+  assert.ok(requests.every(url=>/^https:\/\/(?:bsky\.app|x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|www\.facebook\.com|www\.instagram\.com|example\.invalid)\/(?:myvibe-test|favicon\.ico)$/.test(url)),"Unexpected page request: "+requests.join(", "));
  }finally{
   await context?.close();
   fs.rmSync(temp,{recursive:true,force:true});
