@@ -21,7 +21,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,limit=20,maxCo
    const cookie=req.headers.cookie,csrf=req.headers["x-myvibe-csrf"];
    const account=await sessions.authenticate(cookie,csrf,{mutation:write});
    if(!account)return send(401,{error:"Authentication required"});
-   if(read)return send(200,{linked:true,did:account.did,publicScore:null,aiAvailable:typeof analyze==="function"});
+   if(read)return send(200,{linked:true,did:account.did,csrf:account.csrf,publicScore:null,aiAvailable:typeof analyze==="function"});
    if(req.url==="/v1/disconnect"){
     const cleared=await sessions.disconnect(cookie,csrf);
     if(!cleared)return send(401,{error:"Session ended"});
