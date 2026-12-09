@@ -26,3 +26,30 @@ jobs:
           node-version: '22'
       - run: npm install --no-package-lock --no-audit --no-fund
       - run: npm run test:browser
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: myvibe
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: myvibe
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U myvibe"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: myvibe
+      PGPASSWORD: disposable_ci_only
+      PGDATABASE: myvibe
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: bash scripts/test-postgres.sh
