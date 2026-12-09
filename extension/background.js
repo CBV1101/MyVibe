@@ -29,7 +29,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
     if(c?.origin===origin&&typeof c.token==="string"&&/^[A-Za-z0-9_-]{43}$/.test(c.token)&&c.expires>Date.now())hosted=c;
    }
   }catch{reply({error:"Could not read connection"});return;}
-  if(!hosted&&(!aiEnabled||!aiToken)){reply({error:"Connect an account or enable local AI first"});return;}
+  if(!hosted&&(!aiEnabled||!aiToken)){reply({error:"AI is disabled; connect an account or enable local AI first"});return;}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
   let revoked=false;
   const onSettingsChanged=(changes,area)=>{
