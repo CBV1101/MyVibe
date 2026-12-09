@@ -18,10 +18,11 @@ function createBilling({secret,monthly,annual,origin,fetcher=globalThis.fetch}){
   const data=await res.json(),url=new URL(data.url);
   if(data.livemode!==false||url.origin!=="https://billing.stripe.com"||url.username||url.password)throw Error("Invalid portal response");
   return {url:url.href};
- },async checkout(accountId,plan,attemptId){
+ },async checkout(accountId,plan,attemptId,customer){
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)||!["monthly","annual"].includes(plan))throw Error("Invalid checkout");
   if(attemptId!==undefined&&!/^[0-9a-f-]{36}$/i.test(attemptId))throw Error("Invalid attempt");
-  const body=new URLSearchParams({mode:"subscription","line_items[0][price]":plan==="monthly"?monthly:annual,"line_items[0][quantity]":"1",client_reference_id:accountId,"subscription_data[metadata][account_id]":accountId,success_url:origin+"/",cancel_url:origin+"/"});
+  if(customer!==undefined&&!/^cus_[A-Za-z0-9]+$/.test(customer))throw Error("Invalid customer");
+  const body=new URLSearchParams({...(customer?{customer}:{}),mode:"subscription","line_items[0][price]":plan==="monthly"?monthly:annual,"line_items[0][quantity]":"1",client_reference_id:accountId,"subscription_data[metadata][account_id]":accountId,success_url:origin+"/",cancel_url:origin+"/"});
   const res=await fetcher("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{...(attemptId?{"Idempotency-Key":attemptId}:{}),Authorization:"Bearer "+secret,"Content-Type":"application/x-www-form-urlencoded"},body,redirect:"error",signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error("Checkout unavailable");
   const data=await res.json(),url=new URL(data.url);
