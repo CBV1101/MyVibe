@@ -28,7 +28,7 @@ test("composed staging runtime completes authenticated lifecycle",async()=>{
  try{
   const start=await request("/oauth/start?handle=example.bsky.social");
   assert.equal(start.status,302);
-  const login=await request("/oauth/callback?state="+state,{cookie:start.headers["set-cookie"][0].split(";")[0]});
+  const login=await request("/oauth/callback?state=provider-state",{cookie:start.headers["set-cookie"][0].split(";")[0]});
   assert.equal(login.status,303);
   const cookie=login.headers["set-cookie"][1].split(";")[0];
   const account=await request("/v1/account",{cookie});
