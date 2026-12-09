@@ -30,7 +30,8 @@ function createHostedOAuth({oauth,sessions,clock=Date.now,maxPending=100}){
   const entry=pending.get(browser);
   if(!entry)return send(403,{error:"Login expired"});
   pending.delete(browser);
-  if(!equal(entry.state,url.searchParams.get("state")))return send(403,{error:"Invalid login state"});
+  // The SDK validates protocol state (including PAR); its returned application state binds this browser.
+  if(url.searchParams.getAll("state").length!==1||!url.searchParams.get("state"))return send(403,{error:"Invalid login state"});
   try{
    const {session,state}=await oauth.callback(url.searchParams);
    if(!equal(entry.state,state)||!isDid(session?.did))return send(403,{error:"Identity verification failed"});
