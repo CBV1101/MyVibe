@@ -30,11 +30,11 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    }
    if(req.method==="GET"&&req.url==="/oauth/client.json")return send(200,require("./hosted-metadata.js").metadata(origin));
    if(req.url==="/health"&&req.method==="GET")return send(200,{ok:true,publicBadges:false});
-   if(req.method==="GET"&&["/","/hosted-ui.js"].includes(req.url)){
+   if(req.method==="GET"&&["/","/hosted-ui.js","/archive.js","/tone.js","/history.js"].includes(req.url)){
     const js=req.url.endsWith(".js");
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     res.writeHead(200,{"Content-Type":js?"text/javascript; charset=utf-8":"text/html; charset=utf-8"});
-    return res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,js?"hosted-ui.js":"hosted.html")));
+    return res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,js?(req.url==="/hosted-ui.js"?"hosted-ui.js":"../extension/"+req.url.slice(1)):"hosted.html")));
    }
    if(oauthFlow&&req.method==="GET"&&await oauthFlow(req,res))return;
    const exchange=req.method==="POST"&&req.url==="/v1/extension/exchange";
