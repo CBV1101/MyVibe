@@ -11,13 +11,15 @@
     "evaluate": "node scripts/evaluate-tone.js",
     "test:browser": "node --test tests-browser/*.test.js",
     "build:beta": "node scripts/build-beta.js",
-    "package:beta": "python3 scripts/package-beta.py"
+    "package:beta": "python3 scripts/package-beta.py",
+    "hosted:staging": "node server/hosted-start.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "@atproto/oauth-client-node": "^0.5.17"
+    "@atproto/oauth-client-node": "^0.5.17",
+    "pg": "8.16.3"
   },
   "devDependencies": {
     "playwright": "1.56.0"
