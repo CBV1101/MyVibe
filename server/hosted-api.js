@@ -1,11 +1,12 @@
 "use strict";
 const http=require("node:http");
-function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,billing=null,webhook=null,limit=20,maxConcurrent=4}){
+function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null,billing=null,webhook=null,limit=20,proLimit=100,maxConcurrent=4}){
  const parsed=new URL(origin);
  if(parsed.protocol!=="https:"||parsed.origin!==origin||parsed.username||parsed.password)throw Error("Exact HTTPS origin required");
- if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
+ if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(proLimit)||proLimit<limit||proLimit>1000000||!Number.isSafeInteger(maxConcurrent)||maxConcurrent<1)throw Error("Invalid limits");
  const grants=require("./extension-grants.js").createExtensionGrants();
  const credentials=require("./extension-credentials.js").createExtensionCredentials();
+ const allowance=account=>billing?repository.consumePlan(account,limit,proLimit):repository.consume(account,limit);
  let active=0;
  return http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
@@ -52,7 +53,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     if(body?.consent!==true||typeof body.text!=="string"||!body.text.trim()||body.text.length>3000||typeof(body.context??"")!=="string"||(body.context??"").length>1500)return send(400,{error:"Explicit consent and valid draft required"});
     if(active>=maxConcurrent)return send(429,{error:"AI service busy"});
     active++;try{
-     const quota=await repository.consume(accountId,limit);
+     const quota=await allowance(accountId);
      if(!quota.allowed)return send(429,{error:"Daily allowance reached"});
      if(credentials.authenticate(bearer)!==accountId)return send(401,{error:"Session ended"});
      const result=await analyze(body.text,body.context??"");
@@ -69,7 +70,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    if(!account)return send(401,{error:"Authentication required"});
    if(read){
     const plan=billing? (await repository.entitlement(account.accountId)).plan:"free";
-    return send(200,{linked:true,did:account.did,csrf:account.csrf,publicScore:null,billingAvailable:!!billing,plan,aiAvailable:typeof analyze==="function"});
+    return send(200,{linked:true,did:account.did,csrf:account.csrf,publicScore:null,billingAvailable:!!billing,plan,dailyAllowance:plan==="pro"?proLimit:limit,aiAvailable:typeof analyze==="function"});
    }
    if(req.url==="/v1/disconnect"){
     const cleared=await sessions.disconnect(cookie,csrf);
@@ -122,7 +123,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    active++;
    try{
     if(!(await sessions.authenticate(cookie,csrf,{mutation:true})))return send(401,{error:"Session ended"});
-    const quota=await repository.consume(account.accountId,limit);
+    const quota=await allowance(account.accountId);
     if(!quota.allowed)return send(429,{error:"Daily allowance reached"});
     const result=await analyze(body.text,body.context??"");
     if(!(await sessions.authenticate(cookie,csrf,{mutation:true})))return send(401,{error:"Session ended"});
