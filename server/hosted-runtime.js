@@ -14,7 +14,9 @@ function createHostedRuntime({env,db,oauth,analyze=null}){
  const repository=createRepository(db);
  const sessions=createHostedSessions(repository,{csrfKey:Buffer.from(env.MYVIBE_CSRF_KEY,"hex")});
  const oauthFlow=createHostedOAuth({oauth,sessions});
- const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze});
+ if(![undefined,"0","1"].includes(env.MYVIBE_BILLING_TEST))throw Error("Invalid billing flag");
+ const billing=env.MYVIBE_BILLING_TEST==="1"?require("./billing.js").createBilling({secret:env.STRIPE_SECRET_KEY,monthly:env.MYVIBE_PRICE_MONTHLY,annual:env.MYVIBE_PRICE_ANNUAL,origin}):null;
+ const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze,billing});
  server.requestTimeout=15000;
  server.headersTimeout=10000;
  server.keepAliveTimeout=5000;
