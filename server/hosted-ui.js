@@ -75,3 +75,17 @@ el("billing-form").addEventListener("submit",async e=>{
  }catch{if(credential===csrf)el("billing-status").textContent="Checkout unavailable. No payment confirmed.";}
  finally{el("billing-submit").disabled=false;}
 });
+
+el("billing-manage").addEventListener("click",async()=>{
+ if(!csrf||el("billing-manage").disabled)return;
+ const credential=csrf;el("billing-manage").disabled=true;
+ try{
+  const res=await post("/v1/billing/portal",{consent:true},credential);
+  if(!res.ok)throw Error();
+  const data=await res.json(),url=new URL(data.url);
+  if(credential!==csrf)return;
+  if(url.origin!=="https://billing.stripe.com"||url.username||url.password)throw Error();
+  location.assign(url.href);
+ }catch{if(credential===csrf)el("billing-status").textContent="Billing portal unavailable; an existing billing account is required.";}
+ finally{el("billing-manage").disabled=false;}
+});
