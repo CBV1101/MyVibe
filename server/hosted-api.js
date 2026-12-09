@@ -61,7 +61,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
     }finally{active--;}
    }
    const read=req.method==="GET"&&req.url==="/v1/account";
-   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair","/v1/billing/checkout"].includes(req.url);
+   const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect","/v1/pair","/v1/billing/checkout","/v1/billing/portal"].includes(req.url);
    if(!read&&!write)return send(404,{error:"Not found"});
    if((write&&req.headers.origin!==origin)||(req.headers.origin&&req.headers.origin!==origin)||(req.headers["sec-fetch-site"]&&!["same-origin","none"].includes(req.headers["sec-fetch-site"])))return send(403,{error:"Foreign request"});
    const cookie=req.headers.cookie,csrf=req.headers["x-myvibe-csrf"];
@@ -86,6 +86,17 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    if(!chunks){if(!res.destroyed)return send(413,{error:"Request too large"});return;}
    let body;
    try{body=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{return send(400,{error:"Invalid JSON"});}
+   if(req.url==="/v1/billing/portal"){
+    if(!billing||typeof billing.portal!=="function")return send(503,{error:"Billing unavailable"});
+    if(body?.consent!==true||Object.keys(body).length!==1)return send(400,{error:"Confirm billing portal"});
+    if(active>=maxConcurrent)return send(429,{error:"Service busy"});
+    active++;try{
+     const portal=await billing.portal(account.accountId);
+     const still=await sessions.authenticate(cookie,csrf,{mutation:true});
+     if(!still||still.accountId!==account.accountId)return send(401,{error:"Session ended"});
+     return send(200,portal);
+    }finally{active--;}
+   }
    if(req.url==="/v1/billing/checkout"){
     if(!billing)return send(503,{error:"Billing unavailable"});
     if(!body||!["monthly","annual"].includes(body.plan)||body.consent!==true||Object.keys(body).some(k=>!["plan","consent"].includes(k)))return send(400,{error:"Select a plan and confirm checkout"});
