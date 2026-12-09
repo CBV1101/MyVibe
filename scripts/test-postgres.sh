@@ -5,6 +5,7 @@ psql -X -v ON_ERROR_STOP=1 -f server/db/002_billing.sql
 psql -X -v ON_ERROR_STOP=1 -f server/db/003_billing_reconcile.sql
 psql -X -v ON_ERROR_STOP=1 -f server/db/004_checkout_attempts.sql
 psql -X -v ON_ERROR_STOP=1 -f server/db/005_checkout_sessions.sql
+psql -X -v ON_ERROR_STOP=1 -f server/db/006_checkout_customer.sql
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO mv_accounts(id,did) VALUES
  ('00000000-0000-4000-8000-000000000001','did:plc:synthetic-a'),
