@@ -14,7 +14,7 @@ async function refresh(){
   const data=await res.json();
   if(!data.linked||typeof data.csrf!=="string")throw Error();
   csrf=data.csrf;el("identity").textContent=data.did;el("connected").hidden=false;el("coach").hidden=!data.aiAvailable;el("status").textContent="Connected privately";
-  el("billing").hidden=data.billingAvailable!==true;el("billing-plan").textContent=data.plan==="pro"?"Current plan: Pro":"Current plan: Free";el("billing-form").hidden=data.plan==="pro";
+  el("billing").hidden=data.billingAvailable!==true;el("billing-plan").textContent=data.plan==="pro"?"Current plan: Pro":"Current plan: Free";el("billing-form").hidden=data.plan==="pro";if(Number.isSafeInteger(data.dailyAllowance))el("billing-plan").textContent+=" · "+data.dailyAllowance+" AI analyses/day";
  }catch{el("status").textContent="Account service unavailable";}
 }
 async function post(path,body,credential){return fetch(path,{method:"POST",headers:{"Content-Type":"application/json","x-myvibe-csrf":credential},body:JSON.stringify(body)});}
