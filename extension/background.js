@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(sender?.id!==chrome.runtime.id||sender?.frameId!==0){
   reply({error:"Unsupported sender"});return false;
  }
- if(!/^https:\/\/(x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|bsky\.app|www\.facebook\.com|www\.instagram\.com)\//.test(url)){
+ if(!/^https:\/\/(x\.com|twitter\.com|www\.reddit\.com|www\.threads\.net|bsky\.app|www\.facebook\.com|www\.instagram\.com|www\.linkedin\.com|www\.youtube\.com|www\.tiktok\.com)\//.test(url)){
   reply({error:"Unsupported source"});return false;
  }
  chrome.storage.local.get({aiEnabled:false,aiToken:"",myvibeCoachSettings:{enabled:true,disabledSites:[]}},async ({aiEnabled,aiToken,myvibeCoachSettings})=>{
