@@ -42,12 +42,23 @@
    const dateIndex=headers.findIndex(s=>["date","created_at","timestamp","time"].includes(s));
    if(textIndex<0)throw new Error('CSV needs a "text", "content", "message" or "post" column');
    records=rows.map((r,i)=>({text:r[textIndex],date:dateIndex>=0?r[dateIndex]:null,position:i}));
-  }else if(/\.json$/i.test(filename)){
-   const payload=JSON.parse(raw);
+  }else if(/\.(?:json|js)$/i.test(filename)){
+   // X archive assignments are data only. Never evaluate imported JavaScript.
+   let json=raw.replace(/^\uFEFF/,"").trim();
+   const assignment=/^window\.YTD\.tweets\.part\d+\s*=\s*/.exec(json);
+   if(/\.js$/i.test(filename)&&!assignment)throw Error("Unsupported archive script");
+   if(assignment)json=json.slice(assignment[0].length).replace(/;\s*$/,"");
+   const payload=JSON.parse(json);
    if(!payload||typeof payload!=="object")throw new Error("JSON must contain messages");
    const values=Array.isArray(payload)?payload:Array.isArray(payload.posts)?payload.posts:Array.isArray(payload.messages)?payload.messages:null;
+   if(values?.length>LIMIT)throw Error("Import a maximum of 5,000 messages per session");
    if(!values)throw new Error('JSON must be an array, {"posts":[...]}, or {"messages":[...]}');
-   records=values.map((item,i)=>typeof item==="string"?{text:item,position:i}:{text:item?.text??item?.content??item?.message??item?.post,date:item?.date??item?.created_at??item?.timestamp,position:i});
+   if(assignment||values.some(item=>item&&typeof item==="object"&&Object.hasOwn(item,"tweet"))){
+    if(!values.every(item=>item?.tweet&&typeof item.tweet.full_text==="string"))throw Error("Mixed or invalid X tweet archive");
+    records=values.filter(item=>!/^RT @/i.test(item.tweet.full_text)&&!item.tweet.retweeted_status).map((item,i)=>({text:item.tweet.full_text,date:item.tweet.created_at,position:i,source:"x_archive"}));
+   }else{
+    records=values.map((item,i)=>typeof item==="string"?{text:item,position:i}:{text:item?.text??item?.content??item?.message??item?.post,date:item?.date??item?.created_at??item?.timestamp,position:i});
+   }
   }else throw new Error("Use a .csv or .json file");
   if(records.length>LIMIT)throw new Error("Import a maximum of 5,000 messages per session");
   const normalized=records.map((item)=>{
@@ -57,7 +68,7 @@
     const dateObj=new Date(item.date);
     if(!Number.isNaN(dateObj.getTime()))date=dateObj.toISOString();
    }
-   return {text:item.text.trim(),date,position:item.position};
+   return {text:item.text.trim(),date,position:item.position,...(item.source?{source:item.source}:{})};
   }).filter(Boolean);
   if(!normalized.length)throw new Error("No usable messages found");
   // Mixing chronological comparisons with source-order comparisons creates a
