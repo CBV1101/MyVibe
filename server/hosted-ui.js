@@ -2,7 +2,9 @@
 const el=id=>document.getElementById(id);
 let csrf=null,revision=0,rewrite=null;
 function reset(){revision++;el("consent").checked=false;el("result").hidden=true;el("use").hidden=true;rewrite=null;for(const id of ["interpretation","reason","rewrite"])el(id).textContent="";}
-function clear(){el("draft").value="";el("context").value="";reset();}
+let pairRevision=0,pairTimer;
+function clearPair(){pairRevision++;clearTimeout(pairTimer);el("pair-code").value="";el("pair-consent").checked=false;el("pair-status").textContent="";}
+function clear(){clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
 async function refresh(){
  csrf=null;clear();el("connected").hidden=true;el("login").hidden=true;
  try{
@@ -40,3 +42,20 @@ el("logout").addEventListener("click",async()=>{
  catch{el("status").textContent="Disconnect not confirmed. Reload to check account status.";}
 });
 refresh();
+
+el("pair-challenge").addEventListener("input",clearPair);
+el("pair").addEventListener("submit",async e=>{
+ e.preventDefault();if(!csrf||!el("pair-consent").checked)return;
+ const credential=csrf,challenge=el("pair-challenge").value;
+ clearPair();const current=pairRevision;el("pair-submit").disabled=true;
+ try{
+  const res=await post("/v1/pair",{challenge,consent:true},credential);
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(current!==pairRevision||credential!==csrf)return;
+  if(!/^[A-Za-z0-9_-]{43}$/.test(data.code)||data.expiresIn!==120)throw Error();
+  el("pair-code").value=data.code;el("pair-status").textContent="Copy this code into your extension within two minutes.";
+  pairTimer=setTimeout(()=>{clearPair();el("pair-status").textContent="Pairing code expired.";},120000);
+ }catch{if(current===pairRevision)el("pair-status").textContent="Pairing unavailable. Try again with consent.";}
+ finally{el("pair-submit").disabled=false;}
+});
