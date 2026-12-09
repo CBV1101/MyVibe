@@ -25,6 +25,14 @@ function createRepository(db){
    const row=result.rows[0];
    return require("../entitlements.js").resolveEntitlements(row?{plan:row.plan,status:row.status,expiresAt:new Date(row.expires_at).getTime()}:null);
   },
+  async consumePlan(account,freeLimit,proLimit){
+   if(![freeLimit,proLimit].every(n=>Number.isSafeInteger(n)&&n>0&&n<=1000000)||proLimit<freeLimit)throw TypeError("Invalid plan limits");
+   const result=await db.query("WITH allowance AS (SELECT CASE WHEN EXISTS(SELECT 1 FROM mv_entitlements WHERE account_id=$1 AND plan='pro' AND status='active' AND expires_at>now()) THEN $3::integer ELSE $2::integer END AS cap) SELECT cap,mv_consume_usage($1,(now() AT TIME ZONE 'UTC')::date,cap) AS used FROM allowance",[account,freeLimit,proLimit]);
+   const {cap,used}=result.rows[0];
+   if(used==null)return {allowed:false};
+   if(![freeLimit,proLimit].includes(cap)||!Number.isInteger(used)||used<1||used>cap)throw Error("Invalid quota result");
+   return {allowed:true,remaining:cap-used};
+  },
   async consume(account,limit){
    if(!Number.isSafeInteger(limit)||limit<1||limit>1000000)throw TypeError("Invalid limit");
    const result=await db.query("SELECT mv_consume_usage($1,(now() AT TIME ZONE 'UTC')::date,$2) AS used",[account,limit]);

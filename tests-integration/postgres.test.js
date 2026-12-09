@@ -29,3 +29,17 @@ test("real database repository supports isolated accounts, sessions and concurre
   finally{await pool.end();}
  }
 });
+
+test("plan quotas share usage and expire back to Free",async()=>{
+ const pool=new Pool(),repo=createRepository(pool);
+ let account;
+ try{
+  account=await repo.account("did:plc:"+randomBytes(32).toString("base64url"));
+  assert.deepEqual(await repo.consumePlan(account.id,1,3),{allowed:true,remaining:0});
+  assert.equal((await repo.consumePlan(account.id,1,3)).allowed,false);
+  await pool.query("INSERT INTO mv_entitlements(account_id,plan,status,expires_at) VALUES($1,'pro','active',now()+interval '1 hour')",[account.id]);
+  assert.deepEqual(await repo.consumePlan(account.id,1,3),{allowed:true,remaining:1});
+  await pool.query("UPDATE mv_entitlements SET expires_at=now()-interval '1 second' WHERE account_id=$1",[account.id]);
+  assert.equal((await repo.consumePlan(account.id,1,3)).allowed,false);
+ }finally{try{if(account)await pool.query("DELETE FROM mv_accounts WHERE id=$1",[account.id]);}finally{await pool.end();}}
+});

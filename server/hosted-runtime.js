@@ -18,7 +18,9 @@ function createHostedRuntime({env,db,oauth,analyze=null}){
  const adapter=env.MYVIBE_BILLING_TEST==="1"?require("./billing.js").createBilling({secret:env.STRIPE_SECRET_KEY,monthly:env.MYVIBE_PRICE_MONTHLY,annual:env.MYVIBE_PRICE_ANNUAL,origin}):null;
  const billing=adapter?require("./billing-checkout-guard.js").guardCheckout({db,billing:adapter}):null;
  const webhook=billing?{verify:require("./billing-events.js").createEventVerifier({secret:env.STRIPE_WEBHOOK_SECRET}),reconcile:require("./billing-reconcile.js").createReconciler({db,secret:env.STRIPE_SECRET_KEY,monthly:env.MYVIBE_PRICE_MONTHLY,annual:env.MYVIBE_PRICE_ANNUAL})}:null;
- const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze,billing,webhook});
+ const parseLimit=(value,fallback)=>{if(value===undefined)return fallback;if(!/^\d{1,6}$/.test(value)||Number(value)<1)throw Error("Invalid allowance");return Number(value);};
+ const limit=parseLimit(env.MYVIBE_FREE_DAILY_LIMIT,20),proLimit=parseLimit(env.MYVIBE_PRO_DAILY_LIMIT,100);
+ const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze,billing,webhook,limit,proLimit});
  server.requestTimeout=15000;
  server.headersTimeout=10000;
  server.keepAliveTimeout=5000;
