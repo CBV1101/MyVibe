@@ -4,7 +4,9 @@ let csrf=null,revision=0,rewrite=null;
 function reset(){revision++;el("consent").checked=false;el("result").hidden=true;el("use").hidden=true;rewrite=null;for(const id of ["interpretation","reason","rewrite"])el(id).textContent="";}
 let pairRevision=0,pairTimer;
 function clearPair(){pairRevision++;clearTimeout(pairTimer);el("pair-code").value="";el("pair-consent").checked=false;el("pair-status").textContent="";}
-function clear(){el("billing").hidden=true;el("billing-consent").checked=false;el("billing-status").textContent="";clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
+let archiveRevision=0;
+function clearArchive(){archiveRevision++;el("archive-file").value="";el("archive-consent").checked=false;el("archive-file").disabled=true;el("archive-details").replaceChildren();el("archive-status").textContent="";}
+function clear(){clearArchive();el("archive-panel").hidden=true;el("billing").hidden=true;el("billing-consent").checked=false;el("billing-status").textContent="";clearPair();el("pair-challenge").value="";el("draft").value="";el("context").value="";reset();}
 async function refresh(){
  csrf=null;clear();el("connected").hidden=true;el("login").hidden=true;
  try{
@@ -13,7 +15,7 @@ async function refresh(){
   if(!res.ok)throw Error();
   const data=await res.json();
   if(!data.linked||typeof data.csrf!=="string")throw Error();
-  csrf=data.csrf;el("identity").textContent=data.did;el("connected").hidden=false;el("coach").hidden=!data.aiAvailable;el("status").textContent="Connected privately";
+  el("archive-panel").hidden=data.plan!=="pro";csrf=data.csrf;el("identity").textContent=data.did;el("connected").hidden=false;el("coach").hidden=!data.aiAvailable;el("status").textContent="Connected privately";
   el("billing").hidden=data.billingAvailable!==true;el("billing-plan").textContent=data.plan==="pro"?"Current plan: Pro":"Current plan: Free";el("billing-form").hidden=data.plan==="pro";if(Number.isSafeInteger(data.dailyAllowance))el("billing-plan").textContent+=" · "+data.dailyAllowance+" AI analyses/day";
  }catch{el("status").textContent="Account service unavailable";}
 }
@@ -88,4 +90,28 @@ el("billing-manage").addEventListener("click",async()=>{
   location.assign(url.href);
  }catch{if(credential===csrf)el("billing-status").textContent="Billing portal unavailable; an existing billing account is required.";}
  finally{el("billing-manage").disabled=false;}
+});
+
+el("archive-clear").addEventListener("click",clearArchive);
+el("archive-consent").addEventListener("change",()=>{if(!el("archive-consent").checked)clearArchive();else el("archive-file").disabled=false;});
+el("archive-file").addEventListener("change",async()=>{
+ const file=el("archive-file").files?.[0],credential=csrf,id=++archiveRevision;
+ el("archive-details").replaceChildren();
+ if(!file||!credential||!el("archive-consent").checked)return;
+ try{
+  if(file.size>8*1024*1024)throw Error();
+  const response=await fetch("/v1/account",{cache:"no-store"});
+  if(!response.ok)throw Error();
+  const account=await response.json();
+  if(id!==archiveRevision||credential!==csrf)return;
+  if(account.plan!=="pro"||account.csrf!==credential){clearArchive();el("archive-panel").hidden=true;return;}
+  const raw=await file.text();
+  if(id!==archiveRevision||credential!==csrf)return;
+  const report=MyVibeArchive.analyzeArchive(MyVibeArchive.parseArchive(raw,file.name),MyVibeTone,MyVibeHistory);
+  el("archive-status").textContent="Private sample score: "+report.score+"/100 · "+report.count+" messages · "+report.positive+" positive, "+report.negative+" negative, "+report.neutral+" neutral. Showing up to 100 largest changes.";
+  for(const entry of report.timeline.slice().sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,100)){
+   const li=document.createElement("li");li.textContent="Message "+entry.index+": "+entry.text+" — "+entry.previous+" → "+entry.after+" ("+entry.delta+" points). "+(entry.reasons.map(r=>r.label).join("; ")||"No detected signals.");el("archive-details").append(li);
+  }
+ }catch{if(id===archiveRevision)el("archive-status").textContent="Archive unavailable or invalid. No upload occurred.";}
+ finally{if(id===archiveRevision)el("archive-file").value="";}
 });
