@@ -1,4 +1,5 @@
 /* Opt-in, user-initiated AI request. API key never enters the extension. */
+importScripts("hosted-config.js");
 const ENDPOINT="http://127.0.0.1:4317/analyze";
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(message?.type!=="MYVIBE_AI_ANALYZE")return false;
@@ -13,16 +14,26 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  chrome.storage.local.get({aiEnabled:false,aiToken:"",myvibeCoachSettings:{enabled:true,disabledSites:[]}},async ({aiEnabled,aiToken,myvibeCoachSettings})=>{
   if(chrome.runtime.lastError){reply({error:"Could not read privacy settings"});return;}
   const site=url.match(/^https:\/\/([^/]+)\//)[1].replace(/^www\./,"").replace(/^twitter\.com$/,"x.com");
-  if(!aiEnabled||!aiToken||myvibeCoachSettings?.enabled===false||myvibeCoachSettings?.disabledSites?.includes?.(site)){
+  if(myvibeCoachSettings?.enabled===false||myvibeCoachSettings?.disabledSites?.includes?.(site)){
    reply({error:"AI is disabled for this site or in extension settings"});return;
   }
   const text=message.text,context=message.context??"";
   if(typeof text!=="string"||!text.trim()||text.length>3000||typeof context!=="string"||context.length>1500){
    reply({error:"Draft or context too long"});return;
   }
+  let hosted=null;
+  try{
+   const origin=globalThis.MyVibeHostedOrigin;
+   if(origin&&new URL(origin).origin===origin&&new URL(origin).protocol==="https:"){
+    const {myvibeHostedCredential:c}=await chrome.storage.session.get("myvibeHostedCredential");
+    if(c?.origin===origin&&typeof c.token==="string"&&/^[A-Za-z0-9_-]{43}$/.test(c.token)&&c.expires>Date.now())hosted=c;
+   }
+  }catch{reply({error:"Could not read connection"});return;}
+  if(!hosted&&(!aiEnabled||!aiToken)){reply({error:"Connect an account or enable local AI first"});return;}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
   let revoked=false;
   const onSettingsChanged=(changes,area)=>{
+   if(area==="session"&&changes.myvibeHostedCredential){revoked=true;controller.abort();return;}
    if(area!=="local")return;
    if((changes.aiEnabled&&changes.aiEnabled.newValue!==true)||(changes.aiToken&&changes.aiToken.newValue!==aiToken)||changes.myvibeCoachSettings){
     revoked=true;controller.abort();
@@ -30,12 +41,13 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   };
   chrome.storage.onChanged.addListener(onSettingsChanged);
   try{
-   const response=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+aiToken},
-     body:JSON.stringify({text,context}),signal:controller.signal,redirect:"error",credentials:"omit",cache:"no-store"});
+   const response=await fetch(hosted?hosted.origin+"/v1/extension/analyze":ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(hosted?hosted.token:aiToken)},
+     body:JSON.stringify(hosted?{text,context,consent:true}:{text,context}),signal:controller.signal,redirect:"error",credentials:"omit",cache:"no-store"});
    if(!response.ok)throw new Error("Local companion: "+response.status);
    const raw=await response.text();
    if(raw.length>16000)throw new Error("AI response too large");
-   const result=JSON.parse(raw);
+   const parsed=JSON.parse(raw);
+   const result=hosted?parsed?.analysis:parsed;
    if(!result||typeof result!=="object"||Array.isArray(result))throw new Error("Invalid AI response");
    if(revoked){reply({error:"AI request cancelled after settings changed"});return;}
    reply({result});
