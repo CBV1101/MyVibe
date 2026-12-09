@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyVibe staging</title><script src="/hosted-ui.js" defer></script></head>
+<body><main><h1>MyVibe staging</h1><p id="status" role="status">Checking account…</p>
+<form id="login" action="/oauth/start" method="get" hidden><label>Bluesky handle <input name="handle" required maxlength="253"></label><button>Connect account</button></form>
+<section id="connected" hidden><p id="identity"></p><button id="logout">Disconnect account</button>
+<form id="coach" hidden><h2>Private writing coach</h2><label>Draft <textarea id="draft" required maxlength="3000"></textarea></label><label>Optional context <textarea id="context" maxlength="1500"></textarea></label><p>AI analysis sends this draft and context to the configured AI provider. Do not include private messages or sensitive information. No public score is created.</p><label><input id="consent" type="checkbox" required> I consent to sending this draft and context for analysis.</label><button id="analyze">Analyze</button><button type="button" id="clear">Clear draft</button></form>
+<section id="result" hidden aria-live="polite"><h2>Feedback</h2><p id="interpretation"></p><p id="reason"></p><p id="rewrite"></p><button id="use" hidden>Use suggested rewrite</button></section></section>
+</main></body></html>

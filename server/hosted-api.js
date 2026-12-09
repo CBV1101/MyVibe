@@ -14,6 +14,12 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
   try{
    if(req.headers.host!==parsed.host)return send(421,{error:"Invalid host"});
    if(req.url==="/health"&&req.method==="GET")return send(200,{ok:true,publicBadges:false});
+   if(req.method==="GET"&&["/","/hosted-ui.js"].includes(req.url)){
+    const js=req.url.endsWith(".js");
+    res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.writeHead(200,{"Content-Type":js?"text/javascript; charset=utf-8":"text/html; charset=utf-8"});
+    return res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,js?"hosted-ui.js":"hosted.html")));
+   }
    if(oauthFlow&&req.method==="GET"&&await oauthFlow(req,res))return;
    const read=req.method==="GET"&&req.url==="/v1/account";
    const write=req.method==="POST"&&["/v1/analyze","/v1/disconnect"].includes(req.url);
