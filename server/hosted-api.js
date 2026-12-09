@@ -17,7 +17,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
    if(req.headers.host!==parsed.host)return send(421,{error:"Invalid host"});
    if(req.method==="POST"&&req.url==="/v1/billing/webhook"){
     if(!webhook)return send(404,{error:"Not found"});
-    if(req.headers.cookie||!/^application\\/json(?:\\s*;|$)/i.test(req.headers["content-type"]||""))return send(400,{error:"Invalid webhook request"});
+    if(req.headers.cookie||!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||""))return send(400,{error:"Invalid webhook request"});
     if(active>=maxConcurrent)return send(503,{error:"Service busy"});
     active++;try{
      let size=0;const chunks=[];
