@@ -13,6 +13,7 @@ function createHostedAPI({origin,sessions,repository,analyze=null,oauthFlow=null
   const send=(status,body)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(body));};
   try{
    if(req.headers.host!==parsed.host)return send(421,{error:"Invalid host"});
+   if(req.method==="GET"&&req.url==="/oauth/client.json")return send(200,require("./hosted-metadata.js").metadata(origin));
    if(req.url==="/health"&&req.method==="GET")return send(200,{ok:true,publicBadges:false});
    if(req.method==="GET"&&["/","/hosted-ui.js"].includes(req.url)){
     const js=req.url.endsWith(".js");

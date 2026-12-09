@@ -6,7 +6,7 @@ function validate(env){
  const origin=new URL(env.MYVIBE_ORIGIN);
  if(origin.protocol!=="https:"||origin.origin!==env.MYVIBE_ORIGIN)throw Error("HTTPS origin required");
  const client=new URL(env.MYVIBE_ATPROTO_CLIENT_ID);
- if(client.origin!==origin.origin||client.username||client.password||client.hash||client.search)throw Error("Same-origin OAuth metadata required");
+ if(client.href!==origin.origin+"/oauth/client.json")throw Error("Same-origin OAuth metadata required");
  if(!/^[a-f0-9]{64}$/i.test(env.MYVIBE_CSRF_KEY||"")||!env.MYVIBE_OAUTH_SESSION_FILE||!/^[a-f0-9]{64}$/i.test(env.MYVIBE_OAUTH_SESSION_KEY||"")||env.MYVIBE_CSRF_KEY.toLowerCase()===env.MYVIBE_OAUTH_SESSION_KEY.toLowerCase())throw Error("Distinct persistent secrets required");
  const database=new URL(env.DATABASE_URL);
  if(!["postgres:","postgresql:"].includes(database.protocol)||!["localhost","127.0.0.1","[::1]"].includes(database.hostname)||database.search)throw Error("Staging requires local PostgreSQL without URL options");
@@ -23,7 +23,10 @@ async function start(env=process.env){
  db.on("error",()=>process.stderr.write("Staging database connection interrupted.\n"));
  try{
   await db.query("SELECT id FROM mv_accounts LIMIT 0");
-  const oauth=await makeOAuthClient(env.MYVIBE_ATPROTO_CLIENT_ID,configureOAuthStores(env));
+  // Lazy initialization avoids requiring our own HTTPS metadata before the listener starts.
+  let clientPromise;
+  const getClient=()=>clientPromise||(clientPromise=makeOAuthClient(env.MYVIBE_ATPROTO_CLIENT_ID,configureOAuthStores(env)).catch(e=>{clientPromise=null;throw e;}));
+  const oauth={authorize:async(...args)=>(await getClient()).authorize(...args),callback:async(...args)=>(await getClient()).callback(...args)};
   const analyze=env.MYVIBE_ACCOUNT_AI==="1"?require("./ai.js").makeClient({apiKey:env.OPENAI_API_KEY,model:env.MYVIBE_MODEL}):null;
   const {server}=createHostedRuntime({env,db,oauth,analyze});
   await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,"127.0.0.1",resolve);});
