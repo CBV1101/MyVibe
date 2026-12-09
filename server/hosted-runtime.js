@@ -1,0 +1,23 @@
+"use strict";
+const {createRepository}=require("./db/repository.js");
+const {createHostedSessions}=require("./hosted-sessions.js");
+const {createHostedOAuth}=require("./hosted-oauth.js");
+const {createHostedAPI}=require("./hosted-api.js");
+function createHostedRuntime({env,db,oauth,analyze=null}){
+ if(env.MYVIBE_HOSTED_MODE!=="staging")throw Error("Only staging mode is supported");
+ const origin=env.MYVIBE_ORIGIN;
+ const url=new URL(origin);
+ if(url.protocol!=="https:"||url.origin!==origin)throw Error("Exact HTTPS origin required");
+ if(!/^[a-f0-9]{64}$/i.test(env.MYVIBE_CSRF_KEY||""))throw Error("Stable CSRF key required");
+ if(typeof oauth?.authorize!=="function"||typeof oauth?.callback!=="function")throw Error("OAuth client required");
+ if(analyze!==null&&typeof analyze!=="function")throw Error("Invalid analyzer");
+ const repository=createRepository(db);
+ const sessions=createHostedSessions(repository,{csrfKey:Buffer.from(env.MYVIBE_CSRF_KEY,"hex")});
+ const oauthFlow=createHostedOAuth({oauth,sessions});
+ const server=createHostedAPI({origin,sessions,repository,oauthFlow,analyze});
+ server.requestTimeout=15000;
+ server.headersTimeout=10000;
+ server.keepAliveTimeout=5000;
+ return {server,repository,sessions};
+}
+module.exports={createHostedRuntime};
